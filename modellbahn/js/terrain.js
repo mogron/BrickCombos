@@ -167,7 +167,7 @@ export function buildTerrain(paths, hq) {
   const dmask = canvas(512, 1024), dc = dmask.getContext('2d'), dd = dc.createImageData(512, 1024);
   for (let y = 0, o = 0; y < 1024; y++) for (let x = 0; x < 512; x++, o += 4) {
     const wx = -216 + x / 512 * 160, wz = -256 + y / 1024 * 512, n = noise(wx * 3, wz * 3), n4 = noise(x * 1.7, y * 1.7), t = smooth(20, 32, wz + (n - .5) * 14 + (wx < -195 ? 40 : 0)), e = .95 + n * .1;
-    const gr = .75 * smooth(.56, .66, n * .7 + noise(wx * 9, wz * 9) * .3), a = [lerp(138, 112, gr), lerp(126, 108, gr), lerp(108, 66, gr)], m = [176 + n * 14, 138 + n * 10, 92 + n * 6];
+    const gr = .75 * smooth(.56, .66, n * .7 + noise(wx * 9, wz * 9) * .3), soot = 1 - .42 * smooth(36, 14, Math.hypot(Math.max(0, Math.abs(wx + 138) - 14), (wz + 76) * .42)) * (.7 + n * .5), a = [lerp(138, 112, gr) * soot, lerp(126, 108, gr) * soot, lerp(108, 72, gr) * soot], m = [176 + n * 14, 138 + n * 10, 92 + n * 6];
     for (let q = 0; q < 3; q++) d2(o + q, lerp(a[q] * e, m[q], t)); dd.data[o + 3] = 255;
   }
   function d2(i, v) { dd.data[i] = v; }

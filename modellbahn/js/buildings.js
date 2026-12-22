@@ -110,7 +110,7 @@ export function church(k) {
 function clock(k) { k.m('plain', 0x2f5fa0); const p = []; for (let i = 0; i < 12; i++) p.push([Math.cos(i * PI / 6) * .95, 14.9 + Math.sin(i * PI / 6) * .95, .2]); k.poly(p); k.m('plain', 0xf5e9c0); k.bar([0, 14.9, .24], [0, 15.6, .24], .1); k.bar([0, 14.9, .24], [.45, 14.7, .24], .12); }
 
 export function roundhouse(k, cx, cz, a0, n, step, r0 = 44, r1 = 74) {
-  const P = (r, a, y) => [cx + Math.sin(a) * r, y, cz - Math.cos(a) * r], hi = 11.5, hr = 17, ho = 9.5, rr = r0 + 10, W = ['brick', 0xa14a2c], S = ['slate', 0x38342f];
+  const P = (r, a, y) => [cx + Math.sin(a) * r, y, cz - Math.cos(a) * r], hi = 11.5, hr = 17, ho = 9.5, rr = r0 + 10, W = ['brick', 0x7e4330], S = ['slate', 0x2b2825];
   for (let i = 0; i < n; i++) {
     const a = a0 + i * step, b = a + step, m = (a + b) / 2, g = .035;
     // portal piers, lintel, dark stall

@@ -40,7 +40,7 @@ export function buildTrack(paths, onBridge) {
   const k = new Kit(3), sl = [], r = rng(9), M = new THREE.Matrix4(), col = new THREE.Color(); let id = 0;
   for (const p of Object.values(paths)) {
     const e = (id++ % 9) * .004, L = p.len;
-    if (!p.bare) { k.m('gravel', p.dark ? 0x7d6f66 : /^(S|B\d)/.test(p.id) ? 0x8c7966 : 0x9f8a78); sweep(k, p, 0, L, [[-3, .02 + e], [-1.9, .32 + e], [1.9, .32 + e], [3, .02 + e]], 2); }
+    if (!p.bare) { k.m('gravel', p.dark ? 0x7d6f66 : /^(S|B\d)/.test(p.id) ? 0x5c524a : 0x9f8a78); sweep(k, p, 0, L, [[-3, .02 + e], [-1.9, .32 + e], [1.9, .32 + e], [3, .02 + e]], 2); }
     k.m('plain', p.bare ? 0xa8875a : 0x8a5130);
     for (const c of [-.86, .86]) {
       const w = .065; sweep(k, p, 0, L, [[c - w * 1.7, .44], [c - w, .52], [c - w, .7]], 2); sweep(k, p, 0, L, [[c + w, .7], [c + w, .52], [c + w * 1.7, .44]], 2);
