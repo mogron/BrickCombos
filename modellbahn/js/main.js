@@ -11,6 +11,7 @@ import { lampPts } from './buildings.js';
 import { Sim, buildFleet, TURNOUTS } from './sim.js';
 import { loadPhotos, patch, bakeHeights, roomEnv, U } from './look.js';
 import { Sound } from './sound.js';
+import { buildUnderground } from './underground.js';
 
 const $ = id => document.getElementById(id), tick = () => new Promise(r => setTimeout(r, 0)), q = new URLSearchParams(location.search);
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* storage blocked */ } } };
@@ -28,6 +29,7 @@ async function start() {
   await step(52, 'Painting roads and meadows…'); scene.add(buildTerrain(P, hq)); await tick();
   await step(68, 'Planting trees…'); scene.add(buildNature(mats.rock, hq ? 1 : .55)); await tick();
   await step(80, 'Furnishing the attic…'); scene.add(k.build(), buildTrack(P)); const room = buildRoom(new THREE.TextureLoader()); scene.add(room.grp, room.up); await tick();
+  await step(86, 'Digging the tunnels…'); const deep = buildUnderground(P); scene.add(deep); await tick();
   await step(90, 'Putting trains on the rails…'); const sim = new Sim(P, scene, dyn); buildFleet(sim);
 
   // light: warm room spots by default, dim room with lit windows in the evening
@@ -46,7 +48,7 @@ async function start() {
   addEventListener('resize', size); size();
 
   // ---- viewpoints
-  const VIEWS = { Overview: [[-20, 96, 40], [150, 0, -110]], Station: [[72, 34, -92], [160, 2, -92]], Viaduct: [[92, 30, -140], [152, 10, -218]], Warehouse: [[108, 32, 60], [196, 6, 92]], Langenburg: [[34, 60, 104], [36, 24, 232]], Schlechtbach: [[8, 46, -128], [2, 15, -214]], Vineyard: [[58, 48, -150], [56, 22, -228]], Depot: [[-84, 34, -72], [-146, 2, -148]], Staging: [[-100, 40, 96], [-206, 0, 30]], 'From above': [[10, 620, 260], [10, 0, 10]] };
+  const VIEWS = { Overview: [[-20, 96, 40], [150, 0, -110]], Station: [[72, 34, -92], [160, 2, -92]], Viaduct: [[92, 30, -140], [152, 10, -218]], Warehouse: [[108, 32, 60], [196, 6, 92]], Langenburg: [[34, 60, 104], [36, 24, 232]], Schlechtbach: [[8, 46, -128], [2, 15, -214]], Vineyard: [[58, 48, -150], [56, 22, -228]], Depot: [[-84, 34, -72], [-146, 2, -148]], Staging: [[-100, 40, 96], [-206, 0, 30]], 'Hidden halt': [[-25.6, 4.7, 241.6], [-9, 3, 244.6]], Grotto: [[-34, 5, -243.4], [-18, 3.2, -237.4]], 'Spiral shaft': [[8.6, 9.4, 200], [-14, 6.5, 176]], 'Hidden yard': [[-182, 11, 222], [-140, 4, 238]], 'From above': [[10, 620, 260], [10, 0, 10]] };
   let tween = null, mode = '', sel = sim.trains[0]; const vb = {};
   const goTo = (p, t, ms = 1400) => { setMode(''); if (matchMedia('(prefers-reduced-motion:reduce)').matches) ms = 1; tween = { a: cam.position.clone(), b: new THREE.Vector3(...p), c: ctl.target.clone(), d: new THREE.Vector3(...t), t: 0, ms }; };
   for (const [n, [p, t]] of Object.entries(VIEWS)) { const b = vb[n] = document.createElement('button'); b.className = 'pl'; b.textContent = n; b.setAttribute('aria-pressed', 'false'); b.onclick = () => { goTo(p, t); mark(n); }; $('views').append(b); }
@@ -76,13 +78,15 @@ async function start() {
   const dots = sim.trains.map(t => { const g = el('g', { class: 'sw' }); el('circle', { r: 22, fill: '#0000' }, g); const c = el('circle', { r: 9, fill: t.color, stroke: '#fff', 'stroke-width': 3 }, g); g.onclick = () => { pick(t); $('hint').textContent = `Driving ${t.name}.`; }; return { g, c }; });
 
   // ---- loop
-  const tmp = new THREE.Vector3(), pv = new THREE.Vector3(); let last = performance.now(), ui = 0, acc = 0, fps = 60, slow = 0;
+  const tmp = new THREE.Vector3(), pv = new THREE.Vector3(); let dark = 0, last = performance.now(), ui = 0, acc = 0, fps = 60, slow = 0;
   const frame = now => {
     const dt = Math.min(.05, (now - last) / 1000); last = now; if (document.hidden) return; sim.step(dt); if (sel.turn && Math.abs(sel.v) < .3) { sel.turn = false; flip(sel); }
     if (night !== nightT) { night = clamp(night + Math.sign(nightT - night) * dt * 1.2, 0, 1); setLight(night); }
     if (tween) { tween.t += dt * 1000 / tween.ms; const e = tween.t >= 1 ? 1 : tween.t * tween.t * (3 - 2 * tween.t); cam.position.lerpVectors(tween.a, tween.b, e); ctl.target.lerpVectors(tween.c, tween.d, e); if (tween.t >= 1) tween = null; }
     if (mode === 'follow') { const mid = sim.pos(sel, sel.head - Math.min(sel.len * .3, 30)); tmp.set(mid[0], mid[1] + 3, mid[2]); if (fresh) { const c = sel.cars[0].g, d = new THREE.Vector3(sel.cars[0].rev * 16, 0, 0).applyQuaternion(c.quaternion), toC = new THREE.Vector3(10 - tmp.x, 0, -tmp.z).normalize(); cam.position.copy(tmp).addScaledVector(toC, 46).addScaledVector(d, 1.6).setY(tmp.y + 20); ctl.target.copy(tmp); pv.copy(tmp); fresh = false; } cam.position.add(tmp).sub(pv); ctl.target.add(tmp).sub(pv); pv.copy(tmp); }
-    if (mode === 'cab') { const fwd = sel.dir > 0, c = fwd ? sel.cars[0] : sel.cars[sel.cars.length - 1], x = (fwd ? 1 : -1) * c.rev * (c.v.len / 2 + .6); cam.position.set(x, 4.4, 0).applyMatrix4(c.g.matrixWorld); tmp.set(x + (fwd ? 1 : -1) * c.rev * 30, 2.2, 0).applyMatrix4(c.g.matrixWorld); if (fresh) { pv.copy(tmp); fresh = false; } pv.lerp(tmp, 1 - Math.exp(-dt * 7)); cam.lookAt(pv); ctl.target.copy(pv); } else ctl.update();
+    if (mode === 'cab') { const fwd = sel.dir > 0, c = fwd ? sel.cars[0] : sel.cars[sel.cars.length - 1], x = (fwd ? 1 : -1) * c.rev * (c.v.len / 2 + .6); c.g.updateMatrixWorld(); cam.position.set(x, 4.4, 0).applyMatrix4(c.g.matrixWorld); tmp.set(x + (fwd ? 1 : -1) * c.rev * 17, 3, 0).applyMatrix4(c.g.matrixWorld);
+      const ah = fwd ? sel.head + 17 : sel.head - sel.len - 17; if (ah > 0 && ah < sim.total(sel)) { const a = sim.pos(sel, ah); tmp.set(a[0], a[1] + 3.3, a[2]); } if (fresh || pv.distanceTo(tmp) > 14) { pv.copy(tmp); fresh = false; } pv.lerp(tmp, 1 - Math.exp(-dt * 9)); cam.lookAt(pv); ctl.target.copy(pv); } else ctl.update();
+    { const c = cam.position, un = deep.userData.inside(c.x, c.y, c.z); dark += ((un ? 1 : 0) - dark) * Math.min(1, dt * 3); U.cave.value = dark * 1.1; U.head.value = mode === 'cab' ? Math.max(dark, night * .55) : 0; }
     room.up.visible = cam.position.y < ceil(cam.position.x) + 4 && Math.abs(cam.position.z) < 262;
     let n = 0; const hp = hg.attributes.position; for (const t of sim.trains) { const c = t.dir > 0 ? t.cars[0] : t.cars[t.cars.length - 1]; for (const l of c.v.lamps) if (n < 20) { tmp.set(l[0] * (c.v.kind === 'railbus' && t.dir < 0 ? 1 : 1), l[1], l[2]).applyMatrix4(c.g.matrixWorld); hp.setXYZ(n++, tmp.x, tmp.y, tmp.z); } } hg.setDrawRange(0, n); hp.needsUpdate = true;
     if ((ui += dt) > .12) { ui = 0; $('kmh').firstChild.nodeValue = sim.kmh(sel) + ' '; $('stat').textContent = sel.status; if (sel.shuttle || sel.turn === false) $('dir').textContent = sel.dir > 0 ? 'Reverse' : 'Forward'; for (const [id, L] of Object.entries(lines)) { const o = sim.E[id].own; for (const l of L) { l.style.stroke = o ? o.color : ''; l.classList.toggle('own', !!o); } } dots.forEach((d, i) => { const p = sim.pos(sim.trains[i], sim.trains[i].head - 6); d.g.setAttribute('transform', `translate(${p[0].toFixed(1)} ${p[2].toFixed(1)})`); d.c.setAttribute('r', sim.trains[i] === sel ? 13 : 9); }); snd.update(sel); }
@@ -91,8 +95,8 @@ async function start() {
     for (const f of furs) f.visible = !lean && cam.position.distanceTo(f.geometry.boundingSphere.center) - f.geometry.boundingSphere.radius < 190; renderer.render(scene, cam);
   };
   const size2 = () => renderer.setSize(innerWidth, innerHeight, false);
-  pick(sim.trains[0]); await step(96, 'Switching on the lights…'); bakeHeights(renderer, scene, [room.grp, room.up, sim.smoke.p, glow, heads, ...sim.trains.flatMap(t => t.cars.map(c => c.g))]); renderer.shadowMap.needsUpdate = true; frame(performance.now()); room.up.visible = true;
+  pick(sim.trains[0]); await step(96, 'Switching on the lights…'); bakeHeights(renderer, scene, [deep, room.grp, room.up, sim.smoke.p, glow, heads, ...sim.trains.flatMap(t => t.cars.map(c => c.g))]); renderer.shadowMap.needsUpdate = true; frame(performance.now()); room.up.visible = true;
   $('bar').firstChild.style.width = '100%'; $('load').classList.add('off'); setTimeout(() => $('load').hidden = true, 600); if (innerWidth > 760) document.body.dataset.tab = 'cab'; [...$('tabs').children][0].setAttribute('aria-pressed', 'true');
-  window.__sim = { sim, cam, ctl, renderer, scene, goTo, setLight, setMode, pick, height, P, frame }; if (!q.has('shot')) renderer.setAnimationLoop(frame);
+  window.__mats = mats; window.__sim = { deep, sim, cam, ctl, renderer, scene, goTo, setLight, setMode, pick, height, P, frame }; if (!q.has('shot')) renderer.setAnimationLoop(frame);
 }
 start().catch(e => { console.error(e); $('msg').textContent = 'The model could not start: ' + e.message + '. It needs a browser with WebGL 2.'; });

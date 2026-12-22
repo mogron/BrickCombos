@@ -26,7 +26,7 @@ export function buildRoom(texLoader) {
     } q(0, 1, z, ZC);
   };
   slope(RX, BX, RY, BY, [[-108, -14, .3, .68]], true); slope(RX, DX, RY, DY, [[-60, 30, .3, .62]], false);
-  kc.m('plain', 0x5a3a22).box(7, 5, ZC - ZA, RX, RY - 5.6, 0); k.m('ply', 0x8a5230).box(9, 262, 8, RX, FL, ZA + 4.5);
+  kc.m('plain', 0x5a3a22).box(7, 5, ZC - ZA, RX, RY - 5.6, 0); k.m('ply', 0x8a5230).box(9, 82, 8, RX, FL, ZA + 4.5).box(9, 240, 8, RX, 24, ZA + 4.5);
   // walls
   const gable = (z, s) => { ks.m('rough', 0xefe8d8); const n = 24; for (let i = 0; i < n; i++) { const a = lerp(DX, BX, i / n), b = lerp(DX, BX, (i + 1) / n), p = [[a, FL, z], [b, FL, z], [b, ceil(b), z], [a, ceil(a), z]]; if ((a - RX) * (b - RX) < 0) p.splice(3, 0, [RX, RY, z]); ks.poly(s > 0 ? p : p.reverse()); } };
   gable(ZA, 1); gable(ZC, -1); ks.poly([[BX, FL, ZA], [BX, FL, ZC], [BX, BY, ZC], [BX, BY, ZA]].reverse(), null, false); ks.poly([[DX, FL, ZC], [DX, FL, ZA], [DX, DY, ZA], [DX, DY, ZC]]);

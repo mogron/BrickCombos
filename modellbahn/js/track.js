@@ -39,7 +39,6 @@ export function sweep(k, path, s0, s1, sec, step = 2, upFn = null) {
 export function buildTrack(paths, onBridge) {
   const k = new Kit(3), sl = [], r = rng(9), M = new THREE.Matrix4(), col = new THREE.Color(); let id = 0;
   for (const p of Object.values(paths)) {
-    if (p.hidden) continue;
     const e = (id++ % 9) * .004, L = p.len;
     if (!p.bare) { k.m('gravel', p.dark ? 0x7d6f66 : /^(S|B\d)/.test(p.id) ? 0x8c7966 : 0x9f8a78); sweep(k, p, 0, L, [[-3, .02 + e], [-1.9, .32 + e], [1.9, .32 + e], [3, .02 + e]], 2); }
     k.m('plain', p.bare ? 0xa8875a : 0x8a5130);

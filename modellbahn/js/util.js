@@ -117,6 +117,8 @@ export function plate(text, w, h, { bg = '#f4f1e6', fg = '#1a1a1a', font = 'bold
 }
 const atlasTex = tex(atlas, false);
 
+// Light net on clear water: bright cell borders over a deep tone.
+function ripple() { const n = 256, c = canvas(n), g = c.getContext('2d'), im = g.createImageData(n, n), r = rng(12), P = Array.from({ length: 46 }, () => [r() * n, r() * n]); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { let a = 1e9, b = 1e9; const X = x + Math.sin(y * .0982) * 5, Y = y + Math.sin(x * .0736) * 5; for (const [u, v] of P) { let dx = Math.abs(X - u) % n, dy = Math.abs(Y - v) % n; dx = Math.min(dx, n - dx); dy = Math.min(dy, n - dy); const d = Math.hypot(dx, dy); if (d < a) { b = a; a = d; } else if (d < b) b = d; } const w = 96 + 74 * Math.exp(-(b - a) / 5) + 26 * Math.exp(-a / 14) + 18 * Math.sin(x * .0491) * Math.sin(y * .0491), o = (y * n + x) * 4; im.data[o] = im.data[o + 1] = im.data[o + 2] = w; im.data[o + 3] = 255; } g.putImageData(im, 0, 0); return c; }
 // name: [photo name or canvas maker, cm per repeat, roughness, bump, extra]
 const defs = {
   plain: [null, 1, .82, 0], gloss: [null, 1, .3, 0], chrome: [null, 1, .34, 0, { metalness: .75 }],
@@ -127,6 +129,7 @@ const defs = {
   pine: ['pine', 90, .42, .5], ply: ['ply', 60, .4, 0],
   carpet: [() => grain(speckle(256, 8, { base: 200, n: 9000, lo: 150, hi: 240 }), 12), 30, 1, .6], rough: [() => grain(speckle(512, 9, { base: 236, n: 1600, lo: 222, hi: 250, r0: 2, r1: 7 }), 8), 40, 1, .8], cork: [() => speckle(256, 10, { base: 190, n: 5000, lo: 90, hi: 240, r0: 1, r1: 4 }), 12, 1, .4],
   sign: [() => atlas, 1, .6, 0, { map: atlasTex }], win: [null, 1, .12, 0, { emissive: 0xffb45a }], glass: [null, 1, .12, 0], lamp: [null, 1, .5, 0, { emissive: 0xffd9a0 }], black: [null, 1, 1, 0, { basic: true }],
+  water: [() => ripple(), 9, .2, 0],
   rail: [railing, 1.4, .8, 0, { alphaTest: .4, side: THREE.DoubleSide }],
 };
 // Vertex tints mean "average colour of the surface", so each texture is divided by its own mean.

@@ -13,7 +13,7 @@ export async function loadPhotos(aniso) {
 const stain = () => { const n = 128, d = new Uint8Array(n * n * 4), g = [4, 8, 16, 32, 64].map(c => [c, Float32Array.from({ length: c * c }, (_, i) => { const x = Math.sin(i * 12.9898 + c * 78.233) * 43758.5453; return x - Math.floor(x); })]);
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { let v = 0, a = .5; for (const [c, t] of g) { const X = x / n * c, Y = y / n * c, i = X | 0, j = Y | 0, u = X - i, w = Y - j, q = (p, r) => t[(p % c) + (r % c) * c]; v += a * ((q(i, j) * (1 - u) + q(i + 1, j) * u) * (1 - w) + (q(i, j + 1) * (1 - u) + q(i + 1, j + 1) * u) * w); a *= .6; } d.fill(Math.min(255, v / 1.153 * 255), (y * n + x) * 4, (y * n + x) * 4 + 3); d[(y * n + x) * 4 + 3] = 255; }
   const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; };
-export const U = { dirt: { value: stain() }, hTex: { value: null }, hm: { value: 0 }, aoK: { value: 1 }, pool: { value: 1 } };
+export const U = { dirt: { value: stain() }, hTex: { value: null }, hm: { value: 0 }, aoK: { value: 1 }, pool: { value: 1 }, head: { value: 0 }, cave: { value: 0 } };
 const BOX = [-222, -262, 464, 524]; // x0, z0, width, depth covered by the height map
 const POOLS = [[165, -95], [172, 40], [118, 150], [60, 225], [-70, 228], [0, -205], [118, -200], [-135, -150], [-150, -70]];
 const VERT = `
@@ -35,7 +35,9 @@ float aoV = 1., aoP = 1.;
   aoP = mix(1., .66 + .5 * min(l, 1.1), pool);
 }
 reflectedLight.indirectDiffuse *= aoV * mix(1., aoP, .6); reflectedLight.indirectSpecular *= aoV * aoV;
-reflectedLight.directDiffuse *= mix(1., aoV, .45) * aoP; reflectedLight.directSpecular *= aoV * aoP;`;
+reflectedLight.directDiffuse *= mix(1., aoV, .45) * aoP; reflectedLight.directSpecular *= aoV * aoP;
+reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(.3, .28, .25) * cave * (.6 + .4 * vNormal.y);
+{ vec3 q = -vViewPosition; float d = length(q), c = smoothstep(.72, .98, dot(q / d, vec3(0., -.06, -.998))); reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(1., .93, .8) * head * c * 34. / (90. + d * d) * (.3 + .7 * abs(dot(normalize(vNormal), q / d))); }`;
 // Adds occlusion and the height-map pass to a lit material. Safe to call twice.
 export function patch(m) {
   if (m.userData.look || !(m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial)) return m;
@@ -43,7 +45,7 @@ export function patch(m) {
   m.onBeforeCompile = (s, r) => {
     prev.call(m, s, r); Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAO, vOb;').replace('#include <project_vertex>', VERT + '\n#include <project_vertex>');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vAO; varying vec3 vOb; uniform sampler2D hTex, dirt; uniform float hm, aoK, pool;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vAO; varying vec3 vOb; uniform sampler2D hTex, dirt; uniform float hm, aoK, pool, head, cave;')
       .replace('#include <aomap_fragment>', FRAG).replace('#include <color_fragment>', `#include <color_fragment>
 ${m.userData.clean ? '' : `{ float s1 = texture2D(dirt, vOb.xy * .037 + vOb.z * .023).r, s2 = texture2D(dirt, vOb.zy * .19 + vOb.x * .11).r; diffuseColor.rgb *= .74 + .3 * s1 + .22 * s2; diffuseColor.rgb = mix(diffuseColor.rgb, min(vec3(.34, .29, .23), diffuseColor.rgb * 1.7 + .012), .3 * smoothstep(.45, .75, s2)); }`}`).replace('#include <dithering_fragment>', '#include <dithering_fragment>\nif (hm > .5) gl_FragColor = vec4(vAO.y, vAO.y, vAO.y, 1.);');
   };

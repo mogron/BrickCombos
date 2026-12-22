@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Kit, noise, clamp, lerp, smooth, canvas, rng } from './util.js';
 import { photo } from './look.js';
-import { POLY, DPOLY, GUIDES, offGround } from './layout.js';
+import { POLY, DPOLY, GUIDES, offGround, tunnels, soffit } from './layout.js';
 
 const X0 = -216, Z0 = -256, X1 = 237, Z1 = 256, G = 1.5, NX = Math.round((X1 - X0) / G) + 1, NZ = Math.round((Z1 - Z0) / G) + 1;
 const H = new Float32Array(NX * NZ);
@@ -15,6 +15,10 @@ const oi = (x, z) => clamp(Math.round(x - X0), 0, OW - 1) + clamp(Math.round(z -
 export function mark(x, z, r, bit) { const R = Math.ceil(r); for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) if (i * i + j * j <= r * r + .3) occ[oi(x + i, z + j)] |= bit; }
 export function markRect(x, z, w, d, ry, bit = 4) { const c = Math.cos(ry), s = Math.sin(ry); for (let i = -w / 2; i <= w / 2; i += .7) for (let j = -d / 2; j <= d / 2; j += .7) occ[oi(x + i * c + j * s, z - i * s + j * c)] |= bit; }
 export const occupied = (x, z, bits = 255) => occ[oi(x, z)] & bits;
+
+// Track gauge lookup: is anything between y0 and y1 within r of a train's path?
+const lane = new Map(), lk = (x, z) => Math.floor(x / 6) * 4096 + Math.floor(z / 6); let bores = [];
+export function nearTrack(x, z, r, y0, y1) { const R = r + 2.3, n = Math.ceil(R / 6); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const l = lane.get(lk(x + i * 6, z + j * 6)); if (l) for (const q of l) if (y1 > q[1] + .45 && y0 < q[1] + 5.7 && (q[0] - x) ** 2 + (q[2] - z) ** 2 < R * R) return true; } return false; }
 
 let feats;
 function solve(x, z) {
@@ -36,6 +40,7 @@ export const ground = (x, z) => inside(POLY, x, z) ? height(x, z) : 0;
 export const slope = (x, z) => Math.hypot(height(x + 1.5, z) - height(x - 1.5, z), height(x, z + 1.5) - height(x, z - 1.5)) / 3;
 
 export function computeHeights(paths) {
+  for (const p of Object.values(paths)) for (let s = 0; s <= p.len; s += 1) { const q = [...p.at(s)], c = lk(q[0], q[2]); (lane.get(c) || lane.set(c, []).get(c)).push(q); } bores = tunnels(paths);
   feats = GUIDES.map(g => ({ p: g.p, r: g.r }));
   for (const p of Object.values(paths)) {
     let run = [];
@@ -56,6 +61,9 @@ export function computeHeights(paths) {
   for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const x = X0 + i * G, z = Z0 + j * G; if (x < 25 || x > 88 || z > -207 || z < -236) continue; const r = Math.max(0, Math.min(6, Math.floor((-210 - z) / 3.95) + 1)), w = clamp(Math.min(x - 25, 88 - x) / 3.5, 0, 1); H[j * NX + i] = lerp(H[j * NX + i], 14.4 + r * 3.2, w); }
   // Round off the steep banks so that the sheet does not break into spikes.
   for (let pass = 0; pass < 3; pass++) { const O = H.slice(); for (let j = 1; j < NZ - 1; j++) for (let i = 1; i < NX - 1; i++) { const q = j * NX + i, x = X0 + i * G, z = Z0 + j * G; if ((x < -80 && z < 199) || (x > 25 && x < 88 && z < -205 && z > -236) || occupied(x, z, 1)) continue; const g = Math.max(Math.abs(O[q + 1] - O[q - 1]), Math.abs(O[q + NX] - O[q - NX])) / (2 * G); if (g > .7) H[q] = lerp(O[q], (O[q + 1] + O[q - 1] + O[q + NX] + O[q - NX] + O[q + NX + 1] + O[q - NX - 1] + O[q + NX - 1] + O[q - NX + 1]) / 8, Math.min(1, g - .4)); } }
+  // Enough hill over every bore, and none of it hanging into the clear space in front of a portal.
+  for (const t of bores) for (let s = t.s0 + 1.4; s <= t.s1 - 1.4; s += 1) { const q = t.p.at(s); if (q[0] < -80 && q[2] < 200) continue; for (let i = Math.ceil((q[0] - 8 - X0) / G); i <= (q[0] + 8 - X0) / G; i++) for (let j = Math.ceil((q[2] - 8 - Z0) / G); j <= (q[2] + 8 - Z0) / G; j++) { if (i < 0 || j < 0 || i >= NX || j >= NZ) continue; const x = X0 + i * G, z = Z0 + j * G, d = Math.hypot(x - q[0], z - q[2]); if (d > 8 || occupied(x, z, 1)) continue; const h = q[1] + t.oh + 1.3 - Math.max(0, d - 3.6) * 2.2; if (H[j * NX + i] < h) H[j * NX + i] = h; } }
+  for (const t of bores) for (const [m, s, e] of [[t.m0, t.s0, -1], [t.m1, t.s1, 1]]) if (m && !t.flat && !(e < 0 ? t.flat0 : t.flat1)) for (let u = .2; u < 9; u += .7) { const q = t.p.at(clamp(s + e * u, 0, t.p.len)), d = t.p.dir(s), c = t.p.at(s); for (let i = Math.ceil((q[0] - 5 - X0) / G); i <= (q[0] + 5 - X0) / G; i++) for (let j = Math.ceil((q[2] - 5 - Z0) / G); j <= (q[2] + 5 - Z0) / G; j++) { const x = X0 + i * G, z = Z0 + j * G, l = Math.hypot(x - q[0], z - q[2]); if (l > 5 || i < 0 || j < 0 || i >= NX || j >= NZ || ((x - c[0]) * d[0] + (z - c[2]) * d[1]) * e < -.2) continue; const h = q[1] + Math.max(0, l - 3.3) * 1.6; if (H[j * NX + i] > h) H[j * NX + i] = h; } }
 }
 
 // ------------------------------------------------------------------ ground paint
@@ -94,6 +102,7 @@ export function buildTerrain(paths, hq) {
     r *= .86; gg *= .88; b *= .82;
     if (n3 > .6) { const a = (n3 - .6) * 2; r = lerp(r, 82, a); gg = lerp(gg, 90, a); b = lerp(b, 46, a); }
     const bare = smooth(.8, 2.2, sl + (n2 - .5) * .9); if (bare > 0) { r = lerp(r, 158, bare * .7); gg = lerp(gg, 142, bare * .7); b = lerp(b, 112, bare * .7); }
+    if (v <= 90 && occupied(wx + (n3 - .5) * .8, wz + (n4 - .5) * .8, 1)) { kind = 'ff0000'; const w = .85 + n2 * .2; r = 150 * w; gg = 134 * w; b = 114 * w; }
     if (v > 90) {
       const h = ((cls[k] > 200 ? 'ff' : cls[k] > 100 ? 'a0' : '00') + (cls[k + 1] > 200 ? 'ff' : cls[k + 1] > 90 ? '80' : '00') + (cls[k + 2] > 200 ? 'ff' : cls[k + 2] > 90 ? '80' : '00')), m = RGB[h] || RGB.ff0000;
       kind = h; const a = h === '00ffff' ? .6 : h === '0000ff' ? .92 : .97, w = .92 + n2 * .16; r = lerp(r, m[0] * w, a); gg = lerp(gg, m[1] * w, a); b = lerp(b, m[2] * w, a);
@@ -108,14 +117,19 @@ export function buildTerrain(paths, hq) {
   const st = new THREE.DataTexture(sp, WT, TH / 2); st.magFilter = THREE.LinearFilter; st.minFilter = THREE.LinearMipmapLinearFilter; st.generateMipmaps = true; st.needsUpdate = true;
   const fd = new Uint8Array(256 * 256 * 4), R = rng(4); for (let i = 0; i < fd.length; i += 4) { fd[i] = R() * 255; fd[i + 1] = R() * 255; fd[i + 3] = 255; }
   const ft = new THREE.DataTexture(fd, 256, 256); ft.wrapS = ft.wrapT = THREE.RepeatWrapping; ft.magFilter = THREE.LinearFilter; ft.minFilter = THREE.LinearMipmapLinearFilter; ft.generateMipmaps = true; ft.needsUpdate = true;
-  const uni = { sp: { value: st }, fib: { value: ft }, tG: { value: photo.grass }, tV: { value: photo.gravel }, tA: { value: photo.asphalt }, tC: { value: photo.cobble }, tS: { value: photo.soil }, tR: { value: photo.rock } };
+  // Where the sheet has to open for a bore: lowest and highest cut level per texel.
+  const cd = new Uint8Array(WT * TH / 2 * 4), enc = v => clamp(Math.round((v + 3) / 48 * 255), 0, 255);
+  for (const t of bores) for (let s = t.s0 - 2.2 * t.m0; s <= t.s1 + 2.2 * t.m1; s += .2) for (let a = -t.hw - .25; a < t.hw + .26; a += .2) { const q = t.p.off(clamp(s, 0, t.p.len), a, 0), i = Math.round((q[0] - X0) * S / 2 - .5), j = Math.round((q[2] - Z0) * SZ / 2 - .5); if (i < 0 || j < 0 || i >= WT || j >= TH / 2) continue; const o = (j * WT + i) * 4, gh = height(q[0], q[2]); if (cd[o + 3] && (gh < q[1] - 1 || gh > q[1] + 9)) continue; cd[o] = enc(q[1] + .15); cd[o + 1] = enc(q[1] + soffit(t, clamp(a, -t.hw, t.hw)) + .6); cd[o + 2] = clamp(q[1] * 4, 0, 255); cd[o + 3] = 255; }
+  const ctx2 = new THREE.DataTexture(cd, WT, TH / 2); ctx2.needsUpdate = true;
+  const uni = { cut: { value: ctx2 }, sp: { value: st }, fib: { value: ft }, tG: { value: photo.grass }, tV: { value: photo.gravel }, tA: { value: photo.asphalt }, tC: { value: photo.cobble }, tS: { value: photo.soil }, tR: { value: photo.rock } };
   // One material for the sheet (h = 0) and one per shell of static grass above it.
   const ground = h => {
-    const mat = new THREE.MeshStandardMaterial({ map, roughness: 1, side: THREE.FrontSide }), sh = h > 0; mat.userData.clean = 1; mat.customProgramCacheKey = () => 'ground' + (sh ? 'fur' : '');
+    const mat = new THREE.MeshStandardMaterial({ map, roughness: 1, side: THREE.FrontSide, name: 'terrain' }), sh = h > 0; mat.userData.clean = 1; mat.customProgramCacheKey = () => 'ground' + (sh ? 'fur' : '');
     mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, uni, { fh: { value: h } });
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 wp, wn; uniform float fh;').replace('#include <begin_vertex>', '#include <begin_vertex>\nwp = position; wn = normal; transformed += normal * fh * .42;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D sp, fib, tG, tV, tA, tC, tS, tR; uniform float fh; varying vec3 wp, wn;').replace('#include <map_fragment>', `#include <map_fragment>
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D cut, sp, fib, tG, tV, tA, tC, tS, tR; uniform float fh; varying vec3 wp, wn;').replace('#include <map_fragment>', `#include <map_fragment>
+        { vec4 ct = texture2D(cut, vMapUv) * 48.; if (ct.a > 1. && wp.y > ct.r - 3. && wp.y < ct.g - 3.) discard; }
         vec4 w = texture2D(sp, vMapUv); float g = clamp(1. - w.r - w.g - w.b - w.a, 0., 1.); vec3 n = normalize(wn); float stp = smoothstep(.62, .42, n.y); vec2 q = wp.xz + wp.y * vec2(.55, .45);
         ${sh ? `float dist = length(vViewPosition); if (g < .55 || stp > .5 || dist > 190.) discard; vec2 f = texture2D(fib, q * .085 + fh * .006).rg; float len = .45 + .75 * texture2D(tG, q * .021).g; if (f.r * len * smoothstep(190., 120., dist) < fh * .62) discard;
         vec3 dt = texture2D(tG, q * .09).rgb / .42; diffuseColor.rgb *= mix(vec3(1.), dt, .7) * (.62 + .75 * fh) * (.85 + .3 * f.g);` : `
@@ -166,9 +180,9 @@ export function buildTerrain(paths, hq) {
   const k = new Kit(5), strip = (pts, hf, bot, white) => {
     for (let i = 0; i + 1 < pts.length; i++) {
       const [a, b] = [pts[i], pts[i + 1]], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3)), nx = -(b[1] - a[1]), nz = b[0] - a[0], l = Math.hypot(nx, nz), ox = nx / l * 1.4, oz = nz / l * 1.4;
-      k.j = 0; let u = 0;
+      k.j = 0; let u = 0; const bf = typeof bot === 'function' ? bot : () => bot;
       for (let s = 0; s < n; s++) {
-        const p = t => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)], p0 = p(s / n), p1 = p((s + 1) / n), h0 = hf(...p0) + .5, h1 = hf(...p1) + .5, w = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+        const p = t => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)], p0 = p(s / n), p1 = p((s + 1) / n), h0 = hf(...p0) + .5, h1 = hf(...p1) + .5, w = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), bot = bf((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2);
         k.m('ply', 0xcf955c).poly([[p0[0] + ox, bot, p0[1] + oz], [p1[0] + ox, bot, p1[1] + oz], [p1[0] + ox, h1, p1[1] + oz], [p0[0] + ox, h0, p0[1] + oz]], [[bot / 70, u / 70], [bot / 70, (u + w) / 70], [h1 / 70, (u + w) / 70], [h0 / 70, u / 70]]); u += w;
         k.m('plaster', white ? 0xf2eee4 : 0xb08a58).poly([[p0[0] + ox, h0, p0[1] + oz], [p1[0] + ox, h1, p1[1] + oz], [p1[0] - ox * .15, h1 - .1, p1[1] - oz * .15], [p0[0] - ox * .15, h0 - .1, p0[1] - oz * .15]]);
         if (white) k.poly([[p0[0] + ox * 1.02, h0 - .7, p0[1] + oz * 1.02], [p1[0] + ox * 1.02, h1 - .7 - noise(s * 9, 3) * .35, p1[1] + oz * 1.02], [p1[0] + ox * 1.02, h1, p1[1] + oz * 1.02], [p0[0] + ox * 1.02, h0, p0[1] + oz * 1.02]]);
@@ -176,14 +190,15 @@ export function buildTerrain(paths, hq) {
     }
   };
   const E = POLY.slice(1, 20); // from the divider round to the C deck end
-  strip(E, height, -22, true); strip([[-192, 208], [-192, 255]], height, 16, true);
+  const gap = (x, z) => x < -178 && z > 200 ? 12 : x < -64 && z > 164.8 && z < 171.2 ? 10.2 : -22; { const i = E.findIndex(p => p[0] === -192 && p[1] === 208); E.splice(i, 0, [-178, 206.65]); const j = E.findIndex(p => p[0] === -66 && p[1] === 126), f = z => [-66 - 2 * (z - 126) / 70, z]; E.splice(j + 1, 0, f(164.8), f(171.2)); } strip(E, height, gap, true); strip([[-192, 208], [-192, 255]], height, 16, true);
   strip([[-78, -172], [-95, -160], [-95, -62], [-165, -20], [-165, 130], [-150, 142], [-60, 178]], () => .2, -9, false);
   // Undersides so that nobody looks through the sheet from below.
   k.m('ply', 0x9a6c3a); const under = (poly, y) => { const s = new THREE.ShapeGeometry(new THREE.Shape(poly.map(p => new THREE.Vector2(p[0], p[1])))), a = s.attributes.position, ix = s.index.array; for (let i = 0; i < ix.length; i += 3) k.poly([0, 1, 2].map(j => [a.getX(ix[i + j]), y, a.getY(ix[i + j])])); };
   under(POLY.slice(0, 16).concat([[-60, 178], [-60, 255], [236, 255], [236, -255]]), -6); under(DPOLY, -3); under([[-60, 190], [-68, 196], [-192, 208], [-192, 255], [-60, 255]], 18);
   // Divider between depot and village: tall stained panel following the hill.
   k.m('ply', 0xcf955c); const zs = [-255, -238, -222, -205, -190, -172], hs = [47, 47, 46, 43, 38, 26];
-  for (let i = 0; i < 5; i++) for (const s of [0, 1]) { const x = -78 + (s ? .1 : -1.3), a = [x, -9, zs[i]], b = [x, -9, zs[i + 1]], e = [x, hs[i + 1], zs[i + 1]], f = [x, hs[i], zs[i]], uv2 = [[-.1, i / 4], [-.1, (i + 1) / 4], [hs[i + 1] / 70, (i + 1) / 4], [hs[i] / 70, i / 4]]; if (s) k.poly([b, a, f, e], [uv2[1], uv2[0], uv2[3], uv2[2]]); else k.poly([a, b, e, f], uv2); }
+  const top = z => { for (let i = 0; i < 5; i++) if (z <= zs[i + 1]) return lerp(hs[i], hs[i + 1], (z - zs[i]) / (zs[i + 1] - zs[i])); return 26; }, HOLE = [[-250.2, -243.8, 0, 7.4], [-240.2, -233.8, 12.1, 19.4]], cut = [...new Set([...zs, ...HOLE.flatMap(h => h.slice(0, 2))])].sort((a, b) => a - b);
+  for (let i = 0; i + 1 < cut.length; i++) { const z0 = cut[i], z1 = cut[i + 1], h = HOLE.find(q => z0 >= q[0] - .01 && z1 <= q[1] + .01), parts = h ? [[-9, h[2], -9, h[2]], [h[3], top(z0), h[3], top(z1)]] : [[-9, top(z0), -9, top(z1)]]; for (const s of [0, 1]) for (const [a0, b0, a1, b1] of parts) { const x = -78 + (s ? .1 : -1.3), pt = [[x, a0, z0], [x, a1, z1], [x, b1, z1], [x, b0, z0]], uv = pt.map(q => [q[1] / 70, q[2] / 70]); if (s) k.poly([pt[1], pt[0], pt[3], pt[2]], [uv[1], uv[0], uv[3], uv[2]]); else k.poly(pt, uv); } }
   k.m('ply', 0xb08a58); for (let i = 0; i < 5; i++) k.poly([[-79.3, hs[i], zs[i]], [-79.3, hs[i + 1], zs[i + 1]], [-77.9, hs[i + 1], zs[i + 1]], [-77.9, hs[i], zs[i]]]);
   grp.add(k.build());
   return grp;

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { rng, noise, canvas, clamp, lerp } from './util.js';
 import { photo } from './look.js';
-import { height, slope, inside, occupied } from './terrain.js';
+import { height, slope, inside, occupied, nearTrack } from './terrain.js';
 
 function grassTex() { // a tuft of blades
   const s = 256, c = canvas(s), g = c.getContext('2d'), r = rng(22); g.fillStyle = 'rgb(150,150,130)';
@@ -59,20 +59,21 @@ export const PAL = {
 };
 const items = { tree: [], tree2: [], tree3: [], bush2: [], big: [], bush: [], tall: [], fir: [], fir2: [], tuft: [], rock: [], rock2: [], trunk: [] };
 const R = rng(31), pick = a => a[(R() * a.length) | 0];
-const put = (kind, x, y, z, sx, sy, col, ry = R() * 6.283) => items[kind].push([x, y, z, sx, sy, col, ry]);
+let skip = false; // set while the next plant would reach into the space a train needs
+const put = (kind, x, y, z, sx, sy, col, ry = R() * 6.283) => { if (!skip) items[kind].push([x, y, z, sx, sy, col, ry]); };
 const tone = (hex, v = .3) => new THREE.Color(hex).multiplyScalar((1 - v / 2 + R() * v) * 1.5);
 
-export function tree(x, z, h = 11, pal = 'leaf', w = 1, y = height(x, z)) {
+export function tree(x, z, h = 11, pal = 'leaf', w = 1, y = height(x, z)) { skip = nearTrack(x, z, h * w * .36, y + h * .18, y + h) || nearTrack(x, z, .5, y, y + h);
   const kind = h > 13 ? 'big' : w < .8 ? 'tall' : ['tree', 'tree2', 'tree3'][(R() * 3) | 0]; put(kind, x, y, z, h * w, h, tone(pick(PAL[pal]))); put('trunk', x, y - .5, z, h * .035 * w, h * .55, new THREE.Color(0x5a4632));
 }
-export function fir(x, z, h = 10, y = height(x, z)) { put(R() < .5 ? 'fir' : 'fir2', x, y, z, h * (.95 + R() * .3), h, tone(pick(PAL.pine), .4)); put('trunk', x, y - .5, z, h * .022, h * .7, new THREE.Color(0x54402e)); }
-export function pine(x, z, h = 12, y = height(x, z)) { // shaggy dark columnar trees of the skyline
+export function fir(x, z, h = 10, y = height(x, z)) { skip = nearTrack(x, z, h * .24, y, y + h); put(R() < .5 ? 'fir' : 'fir2', x, y, z, h * (.95 + R() * .3), h, tone(pick(PAL.pine), .4)); put('trunk', x, y - .5, z, h * .022, h * .7, new THREE.Color(0x54402e)); }
+export function pine(x, z, h = 12, y = height(x, z)) { skip = nearTrack(x, z, h * .24, y, y + h); // shaggy dark columnar trees of the skyline
   put('tall', x, y + h * .02, z, h * (.62 + R() * .2), h, tone(pick(PAL.pine), .4)); put('trunk', x, y - .5, z, h * .025, h * .6, new THREE.Color(0x4a3828));
 }
-export function vine(x, z, h, pal, y) { put(R() < .5 ? 'bush' : 'bush2', x, y + h * .22, z, 1.25, h * .8, tone(pick(PAL[pal]), .4)); }
-export function bush(x, z, s = 3, pal = 'leaf', y = height(x, z)) { put(R() < .5 ? 'bush' : 'bush2', x, y - s * .12, z, s, s * (.7 + R() * .3), tone(pick(PAL[pal]))); }
-export function rock(x, z, w = 9, h = 5, ry = 0, y = height(x, z)) { put(R() < .5 ? 'rock' : 'rock2', x, y - h * .22, z, w / 2, h * 1.15, tone(0xc9c0ab, .2), ry + (R() - .5) * .3); }
-export function grass(x, z, s, col, y = height(x, z)) { put('tuft', x, y, z, s * 1.2, s, tone(col).multiplyScalar(.62)); }
+export function vine(x, z, h, pal, y) { skip = false; put(R() < .5 ? 'bush' : 'bush2', x, y + h * .22, z, 1.25, h * .8, tone(pick(PAL[pal]), .4)); }
+export function bush(x, z, s = 3, pal = 'leaf', y = height(x, z)) { skip = nearTrack(x, z, s * .62, y - s * .1, y + s); put(R() < .5 ? 'bush' : 'bush2', x, y - s * .12, z, s, s * (.7 + R() * .3), tone(pick(PAL[pal]))); }
+export function rock(x, z, w = 9, h = 5, ry = 0, y = height(x, z)) { skip = nearTrack(x, z, w * .56, y - h * .3, y + h); put(R() < .5 ? 'rock' : 'rock2', x, y - h * .22, z, w / 2, h * 1.15, tone(0xc9c0ab, .2), ry + (R() - .5) * .3); }
+export function grass(x, z, s, col, y = height(x, z)) { skip = nearTrack(x, z, s * .3 - .5, y, y + s); put('tuft', x, y, z, s * 1.2, s, tone(col).multiplyScalar(.62)); }
 
 const free = (x, z, r, bits = 255) => { for (let a = 0; a < 6.28; a += 1.05) if (occupied(x + Math.cos(a) * r, z + Math.sin(a) * r, bits)) return false; return !occupied(x, z, bits); };
 // Random planting inside a polygon.
@@ -100,7 +101,7 @@ export function buildNature(mRock, density = 1) {
     for (const c of Object.values(cells)) {
       const im = new THREE.InstancedMesh(defs[k][0], defs[k][1], c.length);
       c.forEach((t, i) => { const s = k[0] === 't' && k[1] === 'r' && k.length === 5 ? [t[3], t[4], t[3]] : [t[3], t[4], t[3]]; M.compose(V(t[0], t[1], t[2]), Q.setFromAxisAngle(Y, t[6]), V(...s)); im.setMatrixAt(i, M); im.setColorAt(i, t[5]); });
-      im.castShadow = k !== 'tuft'; im.receiveShadow = true; im.computeBoundingSphere(); grp.add(im);
+      im.name = k; im.castShadow = k !== 'tuft'; im.receiveShadow = true; im.computeBoundingSphere(); grp.add(im);
     }
   }
   return grp;
