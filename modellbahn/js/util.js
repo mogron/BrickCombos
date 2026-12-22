@@ -1,5 +1,6 @@
 // Shared helpers: random numbers, noise, procedural textures and the Kit geometry batcher.
 import * as THREE from 'three';
+import { photo } from './look.js';
 
 export function rng(seed) {
   let a = seed >>> 0;
@@ -74,34 +75,6 @@ function blocks(size, rows, cols, { mortar = 90, base = 205, vary = 45, gap = 2,
   }
   return grain(c, 18, 2);
 }
-function planks(size, n, seed, { line = 95, base = 215, vary = 40, knots = 0, streak = 26 } = {}) {
-  const c = canvas(size), g = c.getContext('2d'), r = rng(seed), w = size / n;
-  for (let i = 0; i < n; i++) {
-    const b = base + (r() - 0.5) * vary; g.fillStyle = grey(b); g.fillRect(i * w, 0, w + 1, size);
-    for (let k = 0; k < w * 1.2; k++) {
-      const x = i * w + r() * w; g.strokeStyle = `rgba(${r() < .5 ? '0,0,0' : '255,255,255'},${r() * streak / 255})`; g.lineWidth = .5 + r() * 1.6;
-      g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x + r() * 4 - 2, size * .3, x + r() * 4 - 2, size * .6, x, size); g.stroke();
-    }
-    for (let k = 0; k < knots; k++) if (r() < .75) {
-      const x = i * w + w * (.2 + r() * .6), y = r() * size, q = 1.5 + r() * w * .07;
-      g.fillStyle = 'rgba(90,40,10,.62)'; g.beginPath(); g.ellipse(x, y, q, q * 1.5, 0, 0, 7); g.fill();
-      g.strokeStyle = 'rgba(90,40,10,.3)'; g.lineWidth = 1.5; g.beginPath(); g.ellipse(x, y, q * 2, q * 4, 0, 0, 7); g.stroke();
-    }
-    g.fillStyle = grey(line); g.fillRect(i * w, 0, Math.max(1, w * .045), size);
-    g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(i * w + w * .045, 0, Math.max(1, w * .05), size);
-  }
-  return c;
-}
-function tiles(size, rows, cols, seed, vary = 40) {
-  const c = canvas(size), g = c.getContext('2d'), r = rng(seed), h = size / rows, w = size / cols;
-  for (let y = 0; y < rows; y++) for (let x = -1; x < cols; x++) {
-    const v = 205 + (r() - .55) * vary, X = (x + (y % 2) / 2) * w, gr = g.createLinearGradient(0, y * h, 0, (y + 1) * h);
-    gr.addColorStop(0, grey(v * .62)); gr.addColorStop(.3, grey(v * .92)); gr.addColorStop(1, grey(v * 1.12));
-    g.fillStyle = gr; g.fillRect(X, y * h, w + 1, h + 1);
-    g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(X, y * h, Math.max(1, w * .08), h);
-  }
-  return grain(c, 24, 1);
-}
 function speckle(size, seed, { base = 200, n = 5000, lo = 110, hi = 245, r0 = 1, r1 = 3 } = {}) {
   const c = canvas(size), g = c.getContext('2d'), r = rng(seed);
   g.fillStyle = grey(base); g.fillRect(0, 0, size, size);
@@ -111,14 +84,8 @@ function speckle(size, seed, { base = 200, n = 5000, lo = 110, hi = 245, r0 = 1,
   }
   return c;
 }
-function rockTex() {
-  const s = 512, c = canvas(s), g = c.getContext('2d'), d = g.createImageData(s, s), p = d.data;
-  for (let y = 0, i = 0; y < s; y++) for (let x = 0; x < s; x++, i += 4) {
-    const w = noise(x / 4, y / 4) * 60, l = noise(x / 16 + 40, (y + w) * .75), f = noise(x / 2, y / 2 + 90);
-    let v = 150 + l * 130 + (f - .5) * 80; if (l < .36) v -= (0.36 - l) * 600; v = clamp(v, 40, 250);
-    p[i] = v; p[i + 1] = v * .985; p[i + 2] = v * .95; p[i + 3] = 255;
-  }
-  g.putImageData(d, 0, 0); return c;
+function railing() { // hand rail, foot rail and balusters on a transparent ground
+  const c = canvas(256), g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 6, 256, 20); g.fillRect(0, 214, 256, 16); for (let i = 0; i < 6; i++) g.fillRect(12 + i * 42.67, 10, 15, 230); return c;
 }
 const flat = v => { const c = canvas(64), g = c.getContext('2d'); g.fillStyle = grey(v); g.fillRect(0, 0, 64, 64); return c; };
 
@@ -145,45 +112,32 @@ export function plate(text, w, h, { bg = '#f4f1e6', fg = '#1a1a1a', font = 'bold
 }
 const atlasTex = tex(atlas, false);
 
-// name: [canvas, cm per repeat, material options]
+// name: [photo name or canvas maker, cm per repeat, roughness, bump, extra]
 const defs = {
-  plain: [null, 1, {}],
-  gloss: [null, 1, { phong: true, shininess: 40, specular: 0x555555 }],
-  chrome: [null, 1, { phong: true, shininess: 90, specular: 0xffffff }],
-  stone: [() => blocks(512, 22, 11, { warm: 26, vary: 70, mortar: 120, gap: 3, seed: 3 }), 13],
-  ashlar: [() => blocks(512, 12, 6, { warm: 12, vary: 40, mortar: 115, gap: 2, seed: 8 }), 9],
-  brick: [() => blocks(512, 48, 16, { stagger: true, vary: 50, mortar: 185, gap: 1.6, base: 190, warm: 10, seed: 4 }), 5],
-  cobble: [() => blocks(512, 26, 22, { vary: 60, mortar: 95, gap: 3, seed: 6 }), 9],
-  tile: [() => tiles(512, 24, 26, 1), 8],
-  slate: [() => tiles(512, 28, 20, 2, 50), 9],
-  shingle: [() => tiles(512, 20, 24, 3, 60), 6],
-  plank: [() => planks(512, 20, 1), 6],
-  plaster: [() => grain(flat(236), 16, 1), 14],
-  gravel: [() => grain(speckle(512, 2, { base: 165, n: 26000, lo: 70, hi: 250, r0: 2, r1: 5 }), 20), 7],
-  coal: [() => speckle(256, 3, { base: 120, n: 6000, lo: 50, hi: 255, r0: 1, r1: 5 }), 4],
-  rock: [rockTex, 16],
-  pine: [() => planks(1024, 8, 9, { knots: 3, base: 215, vary: 34, line: 60, streak: 36 }), 90],
-  ply: [() => planks(512, 2, 12, { knots: 0, base: 225, vary: 6, line: 215, streak: 22 }), 70],
-  carpet: [() => grain(speckle(256, 8, { base: 200, n: 9000, lo: 150, hi: 240 }), 12), 30],
-  rough: [() => grain(speckle(512, 9, { base: 236, n: 1600, lo: 215, hi: 255, r0: 2, r1: 7 }), 12), 40],
-  cork: [() => speckle(256, 10, { base: 190, n: 5000, lo: 90, hi: 240, r0: 1, r1: 4 }), 12],
-  sign: [() => atlas, 1, { tex: atlasTex }],
-  win: [null, 1, { phong: true, shininess: 80, specular: 0x99aabb, emissive: 0xffb45a }],
-  lamp: [null, 1, { emissive: 0xffd9a0 }],
-  black: [null, 1, { basic: true }],
+  plain: [null, 1, .82, 0], gloss: [null, 1, .3, 0], chrome: [null, 1, .34, 0, { metalness: .75 }],
+  stone: ['stone', 7, .95, 1.6], ashlar: ['stone', 6, .95, .8], rubble: ['rubble', 6, .95, 1.5],
+  brick: [() => blocks(512, 48, 16, { stagger: true, vary: 50, mortar: 185, gap: 1.6, base: 190, warm: 10, seed: 4 }), 5, .92, .6],
+  cobble: ['cobble', 5.5, .85, 1], tile: ['tile', 3.6, .8, 1.2], slate: ['slate', 4.2, .72, .8], shingle: ['tile', 3, .9, 1.3], plank: ['plank', 3.2, .82, 1.1],
+  plaster: [() => grain(flat(236), 9, 1), 14, .95, .4], gravel: ['gravel', 8, 1, 1.4], sand: ['sand', 7, 1, .8], asphalt: ['asphalt', 10, .95, .5], coal: ['coal', 4, .42, 2], rock: ['rock', 13, 1, 2],
+  pine: ['pine', 90, .42, .5], ply: ['ply', 60, .4, 0],
+  carpet: [() => grain(speckle(256, 8, { base: 200, n: 9000, lo: 150, hi: 240 }), 12), 30, 1, .6], rough: [() => grain(speckle(512, 9, { base: 236, n: 1600, lo: 222, hi: 250, r0: 2, r1: 7 }), 8), 40, 1, .8], cork: [() => speckle(256, 10, { base: 190, n: 5000, lo: 90, hi: 240, r0: 1, r1: 4 }), 12, 1, .4],
+  sign: [() => atlas, 1, .6, 0, { map: atlasTex }], win: [null, 1, .12, 0, { emissive: 0xffb45a }], glass: [null, 1, .12, 0], lamp: [null, 1, .5, 0, { emissive: 0xffd9a0 }], black: [null, 1, 1, 0, { basic: true }],
+  rail: [railing, 1.4, .8, 0, { alphaTest: .4, side: THREE.DoubleSide }],
 };
-// The greyscale textures darken their tint; this brings the average back up.
-const GAIN = { tile: 1.75, slate: 1.7, shingle: 1.6, brick: 1.5, stone: 1.45, ashlar: 1.35, plank: 1.4, cobble: 1.5, gravel: 1.75, coal: 1.5, rock: 1.5, pine: 1.35, ply: 1.25, plaster: 1.15, rough: 1.5, carpet: 1.4, cork: 1.4, plain: 1.12, gloss: 1.1 };
-const DUST = new THREE.Color(0x94766c);
+// Vertex tints mean "average colour of the surface", so each texture is divided by its own mean.
+const mean = c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let s = 0; for (let i = 0; i < d.length; i += 16) s += Math.pow(d[i + 1] / 255, 2.2); return s / (d.length / 16); };
+const BOOST = { brick: 1.35 }, GAIN = { plain: 1.05, gloss: 1, coal: 1 / .3 };
+const DUST = new THREE.Color(0x7d5a56);
 export const mats = {}, scaleOf = {};
-export function initMaterials() {
-  for (const [n, [mk, s, o = {}]] of Object.entries(defs)) {
-    const p = { vertexColors: true, name: n };
-    if (mk) p.map = o.tex || tex(mk());
+export function initMaterials(hq) {
+  for (const [n, [src, s, rough, bump, o = {}]] of Object.entries(defs)) {
+    scaleOf[n] = s; const p = { vertexColors: true, name: n };
+    if (typeof src === 'string') { p.map = photo[src]; GAIN[n] ??= 1 / .42; } else if (o.map) p.map = o.map; else if (src) { const c = src(); p.map = tex(c); GAIN[n] = (BOOST[n] || 1) / mean(c); }
+    if (o.basic) { mats[n] = new THREE.MeshBasicMaterial(p); continue; }
+    if (bump && hq) { p.bumpMap = p.map; p.bumpScale = bump; }
+    if (o.alphaTest) { p.alphaTest = o.alphaTest; p.side = o.side; GAIN[n] = 1; }
     if (o.emissive !== undefined) { p.emissive = o.emissive; p.emissiveIntensity = 0; }
-    if (o.phong) { p.shininess = o.shininess; p.specular = o.specular; }
-    mats[n] = o.basic ? new THREE.MeshBasicMaterial(p) : o.phong ? new THREE.MeshPhongMaterial(p) : new THREE.MeshLambertMaterial(p);
-    scaleOf[n] = s;
+    mats[n] = new THREE.MeshStandardMaterial({ ...p, roughness: rough, metalness: o.metalness || 0 });
   }
 }
 
@@ -191,7 +145,7 @@ const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(),
 // Collects primitives into one mesh per material. Units: cm. y is up; box() takes the bottom centre.
 export class Kit {
   constructor(seed = 1) { this.b = {}; this.M = new THREE.Matrix4(); this.st = []; this.mt = 'plain'; this.c = new THREE.Color(); this.r = rng(seed); this.j = .05; }
-  m(mat, col) { this.mt = mat; if (col !== undefined) { this.hex = col; this.c.set(col); if (mat === 'tile') this.c.lerp(DUST, .42); this.c.multiplyScalar(GAIN[mat] || 1); } return this; }
+  m(mat, col) { this.mt = mat; if (col !== undefined) { this.hex = col; this.c.set(col); if (mat === 'tile') this.c.lerp(DUST, .55); this.c.multiplyScalar(GAIN[mat] || 1); } return this; }
   push(x = 0, y = 0, z = 0, ry = 0, s = 1) { this.st.push(this.M.clone()); T.makeRotationY(ry); if (s !== 1) T.scale(A.set(s, s, s)); T.setPosition(x, y, z); this.M.multiply(T); return this; }
   tilt(rx = 0, rz = 0) { T.makeRotationFromEuler(new THREE.Euler(rx, 0, rz)); this.M.multiply(T); return this; }
   pop() { this.M = this.st.pop(); return this; }
@@ -258,6 +212,16 @@ export class Kit {
   zcyl(r, L, x = 0, y = 0, z = 0, n = 12) {
     this.st.push(this.M.clone()); T.makeRotationX(Math.PI / 2); T.setPosition(x, y, z - L / 2); this.M.multiply(T);
     this.lathe([[0, 0], [r, 0], [r, L], [0, L]], n); this.M = this.st.pop(); return this;
+  }
+  // Smooth skin over rings of equal point count; rings run back to front, points anticlockwise seen from the front.
+  loft(rings, caps = 3) {
+    const b = this.buf(), o = b.p.length / 3, n = rings[0].length, N = rings.map(r => r.map(() => new THREE.Vector3())), jit = 1 + (this.r() - .5) * 2 * this.j, s = scaleOf[this.mt] || 1;
+    const add = (i, j, k, l, m, q) => { A.set(...rings[i][j]); B.set(...rings[k][l]).sub(A); C.set(...rings[m][q]).sub(A); B.cross(C); N[i][j].add(B); N[k][l].add(B); N[m][q].add(B); };
+    for (let i = 0; i + 1 < rings.length; i++) for (let j = 0; j + 1 < n; j++) { add(i, j, i + 1, j + 1, i + 1, j); add(i, j, i, j + 1, i + 1, j + 1); }
+    if (Math.hypot(...rings[0][0].map((v, q) => v - rings[0][n - 1][q])) < 1e-4) for (const r of N) { r[0].add(r[n - 1]); r[n - 1].copy(r[0]); }
+    rings.forEach((r, i) => r.forEach((p, j) => { A.set(...p).applyMatrix4(this.M); B.copy(N[i][j]).normalize().transformDirection(this.M); b.p.push(A.x, A.y, A.z); b.n.push(B.x, B.y, B.z); b.u.push(p[0] / s, (j / n) * 3 / s); b.c.push(this.c.r * jit, this.c.g * jit, this.c.b * jit); }));
+    for (let i = 0; i + 1 < rings.length; i++) for (let j = 0; j + 1 < n; j++) { const a = o + i * n + j, c = a + n; b.i.push(a, c + 1, c, a, a + 1, c + 1); }
+    if (caps & 1) this.poly(rings[0].slice().reverse()); if (caps & 2) this.poly(rings[rings.length - 1]); return this;
   }
   text(t, w, h, x, y, z, o = {}) { // upright plate facing +z, centre x, bottom y
     const u = plate(t, w, h, o), mt = this.mt, c = this.hex, j = this.j; this.m('sign', 0xffffff); this.j = 0;

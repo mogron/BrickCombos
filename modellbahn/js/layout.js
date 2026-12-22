@@ -72,7 +72,7 @@ export function offGround(id, x, z) {
     case 'M1a': return x < 150 && z < -225;
     case 'M1b': return x < 124 && z < -205;
     case 'BB': return (z < -150 && x > 110 && x < 201) || (z > 140 && x > 122 && x < 192) || (z > -54 && z < -36 && x > 200);
-    case 'RH': return !(x > 2) && !(x > -45 && z < 0);
+    case 'RH': return !(x > 2 && z < 170) && !(x > -45 && z < 0);
     case 'UL': return x < 103 || (z < -200 && x < 190) || (z > -51 && z < -39);
   }
   return id[0] === 'F' || id[0] === 'B' || id[0] === 'S';

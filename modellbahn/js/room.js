@@ -17,7 +17,7 @@ export function buildRoom(texLoader) {
   const grp = new THREE.Group(), k = new Kit(21), kc = new Kit(22), ks = new Kit(23); k.j = kc.j = ks.j = 0;
   // ceiling with skylight openings
   const slope = (x0, x1, y0, y1, holes, flip) => {
-    const L = Math.hypot(x1 - x0, y1 - y0), P = (t, z) => [lerp(x0, x1, t), lerp(y0, y1, t), z], q = (t0, t1, z0, z1) => { const p = [P(t0, z0), P(t1, z0), P(t1, z1), P(t0, z1)], uv = [[t0 * L / 90, z0 / 90], [t1 * L / 90, z0 / 90], [t1 * L / 90, z1 / 90], [t0 * L / 90, z1 / 90]]; ks.m('pine', 0xf0b06a); flip ? ks.poly(p, uv) : ks.poly(p.reverse(), uv.reverse()); };
+    const L = Math.hypot(x1 - x0, y1 - y0), P = (t, z) => [lerp(x0, x1, t), lerp(y0, y1, t), z], q = (t0, t1, z0, z1) => { const p = [P(t0, z0), P(t1, z0), P(t1, z1), P(t0, z1)], uv = [[t0 * L / 90, z0 / 90], [t1 * L / 90, z0 / 90], [t1 * L / 90, z1 / 90], [t0 * L / 90, z1 / 90]]; ks.m('pine', 0xd99a5c); flip ? ks.poly(p, uv) : ks.poly(p.reverse(), uv.reverse()); };
     let z = ZA; for (const [a, b, t0, t1] of holes) {
       q(0, 1, z, a); q(0, t0, a, b); q(t1, 1, a, b); z = b;
       const n = new THREE.Vector3(y1 - y0, -(x1 - x0), 0).normalize().multiplyScalar(flip ? -1 : 1); if (n.y < 0) n.negate(); const up = p => [p[0] + n.x * 22, p[1] + n.y * 22, p[2]], c = [P(t0, a), P(t1, a), P(t1, b), P(t0, b)];
@@ -33,19 +33,19 @@ export function buildRoom(texLoader) {
   ks.m('carpet', 0xb8a88e).poly([[DX, FL, ZC], [BX, FL, ZC], [BX, FL, ZA], [DX, FL, ZA]]);
   k.m('ply', 0x8f5a30).box(1.2, 11, ZC - ZA, DX + .8, .4, 0); // old beam behind the staging yard
   // painted skies on hardboard
-  const sky = (url, pts, uvf, nz) => {
+  const sky = (url, pts, uvf, nz, day = 1.05, wash = .3) => {
     const t = texLoader.load(url); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.MirroredRepeatWrapping; t.anisotropy = 4; const P = [], U = [], I = [], N = [];
     pts.forEach(([a, b], i) => { for (const p of [a, b]) { P.push(...p); U.push(...uvf(p)); N.push(...nz); } if (i) { const o = i * 2; I.push(o - 2, o, o - 1, o - 1, o, o + 1); } });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setIndex(I);
-    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: .7, color: 0x999999 })); m.name = 'sky'; grp.add(m); return m;
+    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: .7, color: 0x777777 })); m.name = 'sky'; m.material.userData.day = day; m.material.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n{ vec3 e = totalEmissiveRadiance, w = vec3(.42, .56, .72) * emissive; totalEmissiveRadiance = mix(e, w * (.35 + dot(e, vec3(.35))), ${wash.toFixed(2)}); }`); }; m.material.customProgramCacheKey = () => 'sky' + wash; grp.add(m); return m;
   };
   const fold = u => { const a = .15, w = .82, t = ((u - a) / w % 2 + 2) % 2; return a + w * (t > 1 ? 2 - t : t); }, xs = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n), c1 = x => ceil(x) - .3;
   sky('img/backdrop_a.jpg', xs(-78, 236, 40).map(x => [[x, 2, ZA + .5], [x, Math.min(63, c1(x)), ZA + .5]]), p => [(p[0] + 78) / 314 * 1.05, (p[1] + 16) / 80], [0, 0, 1]);
-  sky('img/backdrop_c.jpg', xs(236, -192, 214).map(x => [[x, 4, ZC - .5], [x, Math.min(72, c1(x)), ZC - .5]]), p => [fold((160 - p[0]) / 240), (p[1] - 21) / 53], [0, 0, -1]);
+  sky('img/backdrop_c.jpg', xs(236, -192, 214).map(x => [[x, 4, ZC - .5], [x, Math.min(72, c1(x)), ZC - .5]]), p => [fold((160 - p[0]) / 240), (p[1] - 21) / 53], [0, 0, -1], .95, .06);
   sky('img/backdrop_b.jpg', xs(-255, 255, 2).map(z => [[BX - .7, 14, z], [BX - .7, BY - .2, z]]), p => [(p[2] + 255) / 510 * 1.4, (p[1] - 18) / 25], [-1, 0, 0]);
   { // painted valley seen through the viaduct arches
-    const c = canvas(512, 96), g = c.getContext('2d'); for (let l = 0; l < 5; l++) { g.fillStyle = ['#7d9d9c', '#5f8472', '#4a7050', '#3b5d3c', '#334d30'][l]; g.beginPath(); g.moveTo(0, 96); for (let x = 0; x <= 512; x += 4) g.lineTo(x, 14 + l * 15 + Math.sin(x * (.011 + l * .006) + l * 2) * 8 + Math.sin(x * .05 + l) * 2.5); g.lineTo(512, 96); g.fill(); }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(128, 21), new THREE.MeshLambertMaterial({ map: t, transparent: true, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: .5 })); m.position.set(150, 14, ZA + .8); m.name = 'sky'; grp.add(m);
+    const c = canvas(512, 96), g = c.getContext('2d'); for (let l = 0; l < 5; l++) { g.fillStyle = ['#9db4bb', '#87a19c', '#7c9480', '#76875f', '#6b7a4c'][l]; g.beginPath(); g.moveTo(0, 96); for (let x = 0; x <= 512; x += 4) g.lineTo(x, 14 + l * 15 + Math.sin(x * (.011 + l * .006) + l * 2) * 8 + Math.sin(x * .05 + l) * 2.5); g.lineTo(512, 96); g.fill(); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(128, 21), new THREE.MeshLambertMaterial({ map: t, transparent: true, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: .5 })); m.position.set(150, 14, ZA + .8); m.name = 'sky'; m.material.userData.day = .75; grp.add(m);
   }
   { const m = new THREE.Mesh(new THREE.PlaneGeometry(56, 42), new THREE.MeshLambertMaterial({ map: sunsetPicture() })); m.position.set(48, 100, ZA + 2.2); grp.add(m); k.m('gloss', 0x2e1c12); for (const [w, h, x, y] of [[64, 4, 48, 121], [64, 4, 48, 75], [4, 46, 18, 77.5], [4, 46, 78, 77.5]]) k.box(w, h, 2.4, x, y, ZA + 1.4); }
   // spotlight rails
@@ -83,7 +83,7 @@ export function controller(k, col = 0xc8201c, up = 0) { // hand-held cab, about 
 function desk(k) {
   const y = -5, W = 0xf2f0ea, G = 0x6d6c66, R = rng(12);
   // main desk: trapezoid along the front edge of the station module
-  const top = [[72, y, 152], [126.4, y, 152], [126.4, y, -1.6], [97, y, -33], [72, y, -33]]; k.m('ply', 0xd9954e).poly(top, top.map(p => [p[2] / 70, p[0] / 70])); for (let i = 0; i < 5; i++) { const a = top[i], b = top[(i + 1) % 5]; k.m('ply', 0xcf9050).poly([[a[0], y - 7, a[2]], [b[0], y - 7, b[2]], b, a]); }
+  const top = [[72, y, 152], [126.4, y, 152], [126.4, y, -1.6], [97, y, -33], [72, y, -33]]; k.m('ply', 0xd29a60).poly(top, top.map(p => [p[2] / 70, p[0] / 70])); for (let i = 0; i < 5; i++) { const a = top[i], b = top[(i + 1) % 5]; k.m('ply', 0xc8925a).poly([[a[0], y - 7, a[2]], [b[0], y - 7, b[2]], b, a]); }
   const strip = (x, z, L, a, w = .9) => { k.push(x, y + .02, z, a); k.m('plain', W).box(L, .12, w); k.pop(); };
   const lever = (x, z, a, on) => { k.push(x, y, z, a); k.m('plain', 0xd9d8d2).box(3.4, .5, 1.5); k.m('plain', G).box(2.6, .5, .8, 0, .5, 0); k.m('gloss', 0x3a3a38).bar([0, .8, 0], [on ? 1 : -1, 2.1, 0], .5); k.pop(); };
   const knob = (x, z, c) => { k.m('gloss', 0x26262a).cyl(.8, .8, .4, x, y, z, 10); k.m('gloss', c).cyl(.55, .5, .6, x, y + .4, z, 10); }, lab = (x, z, t) => { k.push(x, y + .05, z, PI / 2); k.tilt(-PI / 2); k.text(t, 2.4, .9, 0, 0, 0, { bg: '#f6f4ec', fg: '#222' }); k.pop(); };
@@ -96,7 +96,7 @@ function desk(k) {
   for (const [x, z, c, a] of [[116, 97, 0xc8201c, 0], [116, 106.5, 0xc8201c, 0], [116, 116, 0x6c6e72, 0]]) { k.push(x, y, z, a - PI / 2); controller(k, c); k.m('gloss', 0xd8281e).cyl(1.5, 1.3, .8, 0, 2.4, -2.2, 14); k.pop(); } k.m('gloss', 0x1e1f22).box(13, 5, 11, 100, y, 115);
   k.m('plain', 0x1d1d20); for (let i = 0; i < 5; i++) { let p = [106 - i * 5, y + 1, 90]; for (let s = 1; s < 9; s++) { const q = [p[0] - 2 - R() * 3, Math.max(FL + 1, y - s * s * 1.6), 146 + Math.sin(s + i) * 4]; k.bar(p, q, .5); p = q; } }
   // tray below Langenburg
-  k.m('ply', 0xd9954e).box(74, 2, 27, 87, -1, 136.6); k.m('ply', 0xcf9050).box(76, 7, 1.6, 87, -2, 122.6).box(1.6, 7, 28, 49.6, -2, 136.6).box(76, 13, 1.4, 87, -2, 149.6); const y2 = 1; const str2 = (x, z, L, a) => { k.push(x, y2, z, a); k.m('plain', W).box(L, .12, .9); k.m('plain', G).box(2.4, .7, 1, 0, .1, 0); k.m('gloss', 0x35352f).bar([0, .8, 0], [.9, 2, 0], .45); k.pop(); };
+  k.m('ply', 0xd29a60).box(74, 2, 27, 87, -1, 136.6); k.m('ply', 0xc8925a).box(76, 7, 1.6, 87, -2, 122.6).box(1.6, 7, 28, 49.6, -2, 136.6).box(76, 13, 1.4, 87, -2, 149.6); const y2 = 1; const str2 = (x, z, L, a) => { k.push(x, y2, z, a); k.m('plain', W).box(L, .12, .9); k.m('plain', G).box(2.4, .7, 1, 0, .1, 0); k.m('gloss', 0x35352f).bar([0, .8, 0], [.9, 2, 0], .45); k.pop(); };
   for (let i = 0; i < 9; i++) str2(56 + i * 5.6 + R() * 2, 130 + R() * 13, 7, (R() - .5) * .9); k.m('gloss', 0xc8b088); for (const o of [-.8, .8]) k.box(30, .3, .12, 104, y2 + .4, 144 + o); k.m('plain', 0x2a221c); for (let i = 0; i < 38; i++) k.box(.4, .3, 2.9, 90 + i * .78, y2 + .1, 144); for (let i = 0; i < 8; i++) { k.m('gloss', i % 3 ? 0x2c2c30 : 0xc8281e).cyl(.7, .6, .9, 58 + i * 5, y2, 126, 10); }
 }
 export { lampAt };

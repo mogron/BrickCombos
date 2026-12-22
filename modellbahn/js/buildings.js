@@ -1,18 +1,30 @@
 // Parametric H0 buildings. Local origin at ground level, front faces +z, ridge runs along x.
+import { scaleOf } from './util.js';
 const PI = Math.PI;
 export function face(k, side, w, d, fn) {
   const [x, z, r] = { f: [0, d / 2, 0], b: [0, -d / 2, PI], r: [w / 2, 0, PI / 2], l: [-w / 2, 0, -PI / 2] }[side];
   k.push(x, 0, z, r); fn(k); k.pop();
 }
-export function win(k, x, y, w = 1.1, h = 1.5, o = {}) {
-  const fr = o.frame ?? 0xf0ece0, j = k.j; k.j = .02;
-  k.m('plain', fr).box(w + .28, h + .28, .1, x, y - .14, .05);
-  k.m('win', o.glass ?? 0x39424a); k.poly([[x - w / 2, y, .115], [x + w / 2, y, .115], [x + w / 2, y + h, .115], [x - w / 2, y + h, .115]]);
-  k.m('plain', fr); k.box(.09, h, .05, x, y, .125); k.box(w, .08, .05, x, y + h * .62, .125);
-  if (o.sill !== 0) k.m('plain', o.sillc ?? 0xb8ae9c).box(w + .4, .14, .3, x, y - .24, .12);
-  if (o.shut) { k.m('plank', o.shut); for (const s of [-1, 1]) k.box(w * .5, h + .1, .1, x + s * (w * .75 + .18), y - .05, .08); }
-  if (o.lintel) k.m('plain', o.lintel).box(w + .5, .35, .14, x, y + h + .1, .06);
+export function win(k, x, y, w = 1.1, h = 1.5, o = {}) { // frame proud of the wall, glass set back, curtains behind
+  const fr = o.frame ?? 0xf0ece0, j = k.j, a = w / 2, z = .03, f = .13, bar = (X, Y, W, H, d = .1) => k.box(W, H, d, X, Y, z + d / 2, 'kb'); k.j = .02;
+  if (o.arch) return archWin(k, x, y, w, h, o);
+  k.m('win', o.glass ?? 0x20272c); k.poly([[x - a, y, z], [x + a, y, z], [x + a, y + h, z], [x - a, y + h, z]]);
+  if (h > .9 && w > .6) { k.m('plain', o.curt ?? 0xb9b3a4); for (const s of [-1, 1]) { const e = x + s * a, i = x + s * a * .52; k.poly(s < 0 ? [[e, y, z + .012], [i, y, z + .012], [x + s * a * .3, y + h, z + .012], [e, y + h, z + .012]] : [[i, y, z + .012], [e, y, z + .012], [e, y + h, z + .012], [x + s * a * .3, y + h, z + .012]]); } }
+  k.m('plain', fr); for (const s of [-1, 1]) bar(x + s * (a + f / 2), y - f, f, h + f * 2, .15); bar(x, y + h, w, f, .15); bar(x, y - f, w, f, .15);
+  bar(x, y, .07, h, .06); bar(x, y + h * .64, w, .06, .06); if (w > .8) for (const s of [-1, 1]) bar(x + s * a * .5, y, .035, h, .045); bar(x, y + h * .32, w, .035, .045);
+  if (o.sill !== 0) k.m('plain', o.sillc ?? 0xb8ae9c).box(w + .45, .12, .3, x, y - .24, .15);
+  if (o.box) { k.m('plain', 0x5c4028).box(w, .2, .26, x, y - .1, .3); k.m('plain', 0x5d6f30).box(w * .96, .22, .3, x, y + .1, .3); k.m('plain', o.box); for (let i = 0; i < 6; i++) k.box(.13, .13, .13, x + (i / 5 - .5) * w * .9, y + .22 + (i % 2) * .1, .34 + (i % 3) * .06); }
+  if (o.shut) { k.m('plank', o.shut); for (const s of [-1, 1]) k.box(w * .5, h + .1, .08, x + s * (w * .75 + .18), y - .05, .08); }
+  if (o.lintel) k.m('ashlar', o.lintel).box(w + .6, .3, .16, x, y + h + .12, .08);
   k.j = j;
+}
+// Round-headed window or door: o.door = leaf colour.
+export function archWin(k, x, y, w, h, o = {}) {
+  const a = w / 2, sp = y + h - a, N = 10, z = .03, arc = r => Array.from({ length: N + 1 }, (_, i) => [x + Math.cos(PI * i / N) * r, sp + Math.sin(PI * i / N) * r]), A = arc(a), C = arc(a + .26), P = (p, d) => [p[0], p[1], d];
+  k.m(o.door ? 'plank' : 'win', o.door ?? 0x20272c).poly([[x - a, y, z], [x + a, y, z], ...A.map(p => P(p, z))]);
+  k.m('ashlar', o.stone ?? 0xd9c8a2); for (let i = 0; i < N; i++) { k.poly([P(A[i], .16), P(C[i], .16), P(C[i + 1], .16), P(A[i + 1], .16)]); k.poly([P(A[i + 1], .16), P(A[i + 1], z), P(A[i], z), P(A[i], .16)]); } for (const s of [-1, 1]) k.box(.26, sp - y, .16, x + s * (a + .13), y, .08);
+  if (o.door) { k.m('win', 0x20272c).poly([[x - a * .8, sp + .05, z + .02], [x + a * .8, sp + .05, z + .02], ...arc(a * .8).slice(1, -1).map(p => P([p[0], p[1] + .05], z + .02))]); k.m('plain', 0x3a1e10).box(w, .1, .08, x, sp - .05, z + .04).box(.06, sp - y, .06, x, y, z + .03); for (const s of [-1, 1]) for (const [q, H] of [[.12, .7], [1, .9]]) k.m('plain', 0x7a4626).box(a * .6, H, .03, x + s * a * .5, y + q, z + .02); }
+  else { k.m('plain', o.frame ?? 0xefe6cc).box(.07, h - .05, .05, x, y, z + .03).box(w, .07, .05, x, sp - .03, z + .03).box(w, .04, .04, x, y + (sp - y) * .5, z + .03); k.m('ashlar', o.stone ?? 0xd9c8a2).box(w + .7, .16, .3, x, y - .16, .12); }
 }
 export function door(k, x, w = 1.2, h = 2.4, col = 0x5a3c26, o = {}) {
   k.m('plain', o.frame ?? 0xd9d2c0).box(w + .35, h + .2, .1, x, 0, .05); k.m('plank', col).box(w, h, .1, x, 0, .09);
@@ -55,8 +67,8 @@ export function house(k, o) {
     for (const s of 'fbrl') face(k, s, W, D, () => {
       const L = s === 'f' || s === 'b' ? W : D;
       if (f.timber) timber(k, L, y, y + f.h, Math.max(2, Math.round(L / (f.bay || 2.6))), f.tcol, f.topt);
-      const list = f[s]; if (list) for (const [x, kind, a] of list) { if (kind === 'd') { k.push(0, y - (y > 1 ? 0 : .5), 0); door(k, x, ...(a || [])); k.pop(); } else win(k, x, y + (f.sy ?? f.h * .32), f.ww ?? 1.1, f.wh ?? f.h * .44, { shut: f.shut, frame: f.frame, lintel: f.lintel }); }
-      else if (list === undefined && f.auto !== 0) { const n = Math.max(1, Math.floor(L / (f.sp || 3.4))); for (let i = 0; i < n; i++) win(k, (i - (n - 1) / 2) * L / n, y + (f.sy ?? f.h * .32), f.ww ?? 1.1, f.wh ?? f.h * .44, { shut: f.shut, frame: f.frame, lintel: f.lintel }); }
+      const list = f[s]; if (list) for (const [x, kind, a] of list) { if (kind === 'a') { archWin(k, x, y + a[2], a[0], a[1], a[3]); } else if (kind === 'd') { k.push(0, y - (y > 1 ? 0 : .5), 0); door(k, x, ...(a || [])); k.pop(); } else win(k, x, y + (f.sy ?? f.h * .32), f.ww ?? 1.1, f.wh ?? f.h * .44, { shut: f.shut, frame: f.frame, lintel: f.lintel, box: f.box }); }
+      else if (list === undefined && f.auto !== 0) { const n = Math.max(1, Math.floor(L / (f.sp || 3.4))); for (let i = 0; i < n; i++) win(k, (i - (n - 1) / 2) * L / n, y + (f.sy ?? f.h * .32), f.ww ?? 1.1, f.wh ?? f.h * .44, { shut: f.shut, frame: f.frame, lintel: f.lintel, box: f.box }); }
     });
     y += f.h;
   }
@@ -66,7 +78,7 @@ export function house(k, o) {
     if (o.gt) { k.m('plain', 0x4a3020); k.box(D * .52, .26, .16, 0, y + rh * .45, .07); for (const x of [-.2, 0, .2]) k.box(.26, rh * (x ? .45 : .9), .16, x * D, y, .07); for (const q of [-1, 1]) k.bar([q * D * .42, y + .1, .07], [q * D * .22, y + rh * .5, .07], .24, .16); }
     if (rh > 3) win(k, 0, y + rh * .2, 1, Math.min(1.3, rh * .24));
   });
-  roof(k, W, D, y, rh, o.ov ?? .9, rf[0], rf[1], { hip: o.hip, half: o.half, ox: o.ox, trim: o.trim, ridge: o.ridge });
+  roof(k, W, D, y + .22, rh, o.ov ?? .9, rf[0], rf[1], { hip: o.hip, half: o.half, ox: o.ox, trim: o.trim, ridge: o.ridge });
   for (const c of o.chim || []) chimney(k, c[0], c[1], y + rh * (1 - Math.abs(c[1]) / (D / 2)) - .6, c[2] ?? 2.2, c[3]);
   for (const c of o.dorm || []) { const z = c[1]; k.push(0, 0, 0, z < 0 ? PI : 0); dormer(k, c[0], Math.abs(z), y + rh * (1 - Math.abs(z) / (D / 2)) - .1, c[2], c[3], rf[0], rf[1]); k.pop(); }
   return y;
@@ -98,7 +110,7 @@ export function church(k) {
 function clock(k) { k.m('plain', 0x2f5fa0); const p = []; for (let i = 0; i < 12; i++) p.push([Math.cos(i * PI / 6) * .95, 14.9 + Math.sin(i * PI / 6) * .95, .2]); k.poly(p); k.m('plain', 0xf5e9c0); k.bar([0, 14.9, .24], [0, 15.6, .24], .1); k.bar([0, 14.9, .24], [.45, 14.7, .24], .12); }
 
 export function roundhouse(k, cx, cz, a0, n, step, r0 = 44, r1 = 74) {
-  const P = (r, a, y) => [cx + Math.sin(a) * r, y, cz - Math.cos(a) * r], hi = 11.5, hr = 17, ho = 9.5, rr = r0 + 10, W = ['brick', 0x9a3f2c], S = ['slate', 0x4a4a4c];
+  const P = (r, a, y) => [cx + Math.sin(a) * r, y, cz - Math.cos(a) * r], hi = 11.5, hr = 17, ho = 9.5, rr = r0 + 10, W = ['brick', 0x9c4a2e], S = ['slate', 0x4a4a4c];
   for (let i = 0; i < n; i++) {
     const a = a0 + i * step, b = a + step, m = (a + b) / 2, g = .035;
     // portal piers, lintel, dark stall
@@ -123,14 +135,14 @@ export function yardLamp(k, x, y, z, h = 14) { lattice(k, x, y, z, h, 0x33513f, 
 export function lamp(k, x, y, z, h = 6, col = 0x2f3a34) { k.m('plain', col).cyl(.2, .08, h, x, y, z, 6).cyl(.3, .25, .8, x, y, z, 6).lathe([[.55, h + .1], [.1, h + .55]], 7, x, y, z); lampAt(k, x, y + h, z); }
 export function woodLamp(k, x, y, z, h = 9, ry = 0) { k.push(x, y, z, ry); k.m('plain', 0x5a4128).cyl(.22, .15, h, 0, 0, 0, 6); k.m('plain', 0x333333).bar([0, h * .93, 0], [1.6, h * .98, 0], .08).lathe([[.5, h * .93], [.1, h * .99]], 7, 1.6, 0, 0); k.pop(); const c = Math.cos(ry), s = Math.sin(ry); lampAt(k, x + 1.6 * c, y + h * .92, z - 1.6 * s); }
 export function pole(k, x, y, z, h = 11, ry = 0) { k.push(x, y - .5, z, ry); k.m('plain', 0x5b432c).cyl(.24, .15, h, 0, 0, 0, 6); for (const q of [.86, .94]) { k.m('plain', 0x4d3925).box(2.4, .16, .16, 0, h * q, 0); k.m('plain', 0xe9ece6); for (const a of [-1.05, -.4, .4, 1.05]) k.box(.13, .28, .13, a, h * q + .16, 0); } k.pop(); }
-export function semaphore(k, x, y, z, ry, h = 9) { k.push(x, y, z, ry); k.m('plain', 0xd8d4c8); k.bar([0, 0, 0], [0, h, 0], .3); k.m('plain', 0x5c5c58).box(1, .5, 1); lattice(k, 0, 0, 0, h, 0x74746e, .5); k.pop(); lampAt(k, x, y + h - 1.4, z, .5); }
+export function semaphore(k, x, y, z, ry, h = 9) { k.push(x, y, z, ry); k.m('plain', 0x5c5c58).box(.9, .35, .9); lattice(k, 0, 0, 0, h, 0x4c5450, .42); k.m('plain', 0x3a3f3c).box(.2, .5, .3, 0, h - 1.7, .1).bar([.3, 0, 0], [.12, h, 0], .04); k.pop(); lampAt(k, x, y + h - 1.4, z, .5); }
 export function semArm(k) { k.m('plain', 0xf4f1ea).box(2.7, .5, .08, 1.5, -.25, 0); k.m('plain', 0xc02a20).box(2.7, .13, .1, 1.5, .14, 0).box(2.7, .13, .1, 1.5, -.27, 0).box(.13, .5, .1, .15, -.25, 0); k.zcyl(.5, .12, 3, 0, 0, 12); k.m('plain', 0xf4f1ea).zcyl(.34, .16, 3, 0, 0, 12); }
 export function fence(k, pts, hf, { h = 1.2, col = 0xf2eee2, step = 1.6, rails = [.4, .9], picket = 0 } = {}) {
   k.m('plain', col); for (let i = 0; i + 1 < pts.length; i++) { const [a, b] = [pts[i], pts[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / step)); for (let s = 0; s < n; s++) { const p = t => { const x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t; return [x, hf(x, z), z]; }, q = p(s / n), e = p((s + 1) / n); k.box(.14, h, .14, q[0], q[1], q[2]); for (const r of rails) k.bar([q[0], q[1] + h * r, q[2]], [e[0], e[1] + h * r, e[2]], .07, .1); if (picket) for (let c = 1; c < picket; c++) { const t = c / picket; k.box(.1, h * .95, .05, q[0] + (e[0] - q[0]) * t, q[1] + (e[1] - q[1]) * t, q[2] + (e[2] - q[2]) * t); } } }
 }
 // Upright wall following pts [[x,z],...] with bottom/top height functions; faces to the right of travel.
-export function wall(k, pts, bot, top, { mat = 'stone', col = 0xcfc3a6, th = .8, cap = 0xe0d7c0, both = 0 } = {}) {
-  let u = 0; const sc = { stone: 13, ashlar: 9, plaster: 14, brick: 5, rock: 16, plank: 6 }[mat];
+export function wall(k, pts, bot, top, { mat = 'rubble', col = 0xcfc3a6, th = .8, cap = 0xe0d7c0, both = 0 } = {}) {
+  let u = 0; const sc = scaleOf[mat] || 6;
   for (let i = 0; i + 1 < pts.length; i++) {
     const [a, b] = [pts[i], pts[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 3)), nx = -(b[1] - a[1]) / L * th, nz = (b[0] - a[0]) / L * th;
     for (let s = 0; s < n; s++) {
@@ -150,6 +162,23 @@ export function portal(k, { w = 14, h = 14, hw = 3, oh = 7.6, mat = 'stone', col
   if (dark) k.m('black', 0x060505).poly([[-hw, -.5, -th * 2.1], [hw, -.5, -th * 2.1], [hw, oh, -th * 2.1], [-hw, oh, -th * 2.1]]);
   if (cap) k.m('ashlar', ring || col).box(w + .8, 1, th * 1.4, 0, h, -.3);
 }
-export function person(k, x, y, z, ry = 0, top = 0x3a4a6a, leg = 0x2f2c2a, o = {}) { k.push(x, y, z, ry); k.m('plain', leg).box(.24, .95, .2, 0, 0, 0); k.m('plain', top).box(.42, .7, .24, 0, .9, 0); k.box(.12, .62, .16, -.27, .95, .04).box(.12, .62, .16, .27, .95, .04); k.m('plain', 0xd9a988).box(.2, .26, .2, 0, 1.62, 0); k.m('plain', o.hat ?? 0x3a2a20).box(.24, .1, .24, 0, 1.85, 0); k.pop(); }
-export function animal(k, x, y, z, ry, col = 0x8a5a34, s = 1, o = {}) { k.push(x, y, z, ry, s); k.m('plain', col).box(.62, .7, 1.7, 0, .75, 0); k.box(.34, .5, .6, 0, 1.15 + (o.neck || 0), 1.05); if (o.neck) k.box(.26, o.neck + .4, .3, 0, 1.2, .85); if (o.patch) k.m('plain', o.patch).box(.64, .4, .7, 0, 1.06, -.2); k.m('plain', o.leg ?? col); for (const a of [-.2, .2]) for (const b of [-.65, .65]) k.box(.15, .8, .15, a, 0, b); k.pop(); }
+const ring = (x, y, z, a, b, n = 9) => Array.from({ length: n }, (_, i) => { const t = i / (n - 1) * 2 * PI; return [x + Math.sin(t) * a, y, z + Math.cos(t) * b]; });
+// H0 figure, 1.95 cm tall: tapered legs and coat, arms, head, hair or hat. Pose varies with position.
+export function person(k, x, y, z, ry = 0, top = 0x3a4a6a, leg = 0x2f2c2a, o = {}) {
+  const v = Math.abs(Math.sin(x * 12.9 + z * 7.3)), skirt = v > .62 && !o.hat, sw = (v - .5) * .3; k.push(x, y, z, ry, .96 + v * .1); k.m('plain', 0x1d1a18).box(.13, .08, .3, -.1, 0, .05 + sw).box(.13, .08, .3, .1, 0, .05 - sw);
+  if (skirt) { k.m('plain', 0xc79a78); for (const s of [-1, 1]) k.loft([ring(s * .09, .05, 0, .05, .05, 6), ring(s * .09, .5, 0, .07, .07, 6)], 0); k.m('plain', top).loft([ring(0, .42, 0, .29, .24), ring(0, .8, 0, .22, .18), ring(0, 1.02, 0, .16, .12)], 0); }
+  else { k.m('plain', leg); for (const s of [-1, 1]) k.loft([ring(s * .1, .04, -s * sw, .075, .085, 6), ring(s * .1, .5, -s * sw * .4, .085, .095, 6), ring(s * .085, .98, 0, .11, .13, 6)], 0); }
+  k.m('plain', top).loft([ring(0, .88, 0, .19, .14), ring(0, 1.05, 0, .175, .13), ring(0, 1.38, .01, .225, .14), ring(0, 1.52, .01, .17, .11), ring(0, 1.57, 0, .07, .06)], 0);
+  for (const s of [-1, 1]) { const f = v > .4 ? .16 * s : -.04, g = v > .8 && s > 0 ? .3 : 0; k.loft([ring(s * .25, .93 + g, .06 + f + g, .045, .05, 6), ring(s * .275, 1.18, .02 + f * .3, .055, .06, 6), ring(s * .215, 1.5, 0, .06, .07, 6)], 0); k.m('plain', 0xd3a283).box(.07, .1, .08, s * .25, .86 + g, .07 + f + g).m('plain', top); }
+  k.m('plain', 0xd8a88a).loft([ring(0, 1.54, .01, .05, .05, 8), ring(0, 1.62, .02, .085, .1, 8), ring(0, 1.74, .01, .1, .115, 8), ring(0, 1.86, 0, .07, .08, 8), ring(0, 1.89, 0, .01, .01, 8)], 0);
+  const hc = o.hat ?? [0x3a2a20, 0x6b4a2a, 0x23201e, 0x9a7a4a][(v * 97 | 0) % 4]; k.m('plain', hc); if (v < .45 || o.hat) k.loft([ring(0, 1.78, 0, .17, .18, 8), ring(0, 1.8, 0, .125, .13, 8), ring(0, 1.92, 0, .105, .115, 8), ring(0, 1.95, 0, .01, .01, 8)], 0); else k.loft([ring(0, 1.7, -.035, .105, .105, 8), ring(0, 1.82, -.02, .112, .115, 8), ring(0, 1.92, -.01, .06, .07, 8), ring(0, 1.935, -.01, .01, .01, 8)], 0);
+  if (v > .3 && v < .42) k.m('plain', 0x5a3524).box(.12, .3, .4, .36, .5, .05); k.pop();
+}
+export function animal(k, x, y, z, ry, col = 0x8a5a34, s = 1, o = {}) {
+  const R2 = (z0, y0, a, b, n = 9) => Array.from({ length: n }, (_, i) => { const t = -i / (n - 1) * 2 * PI; return [Math.sin(t) * a, y0 + Math.cos(t) * b, z0]; }); k.push(x, y, z, ry, s); k.m('plain', col);
+  k.loft([R2(-.92, 1.18, .05, .06), R2(-.84, 1.12, .24, .28), R2(-.5, 1.08, .32, .38), R2(0, 1.03, .34, .37), R2(.5, 1.1, .3, .4), R2(.82, 1.22, .17, .27)], 0);
+  const n = o.neck || 0; k.loft([R2(.62, 1.22, .2, .28), R2(.95, 1.4 + n, .13, .2), R2(1.08, 1.47 + n, .13, .16), R2(1.38, 1.3 + n, .09, .11), R2(1.44, 1.26 + n, .02, .03)], 0); for (const q of [-1, 1]) k.box(.05, .14, .06, q * .1, 1.56 + n, 1.02); k.bar([0, 1.2, -.9], [0, .7, -1], .07);
+  if (o.patch) k.m('plain', o.patch).loft([R2(-.45, 1.09, .33, .385), R2(-.05, 1.05, .355, .38)], 0).loft([R2(.3, 1.08, .325, .4), R2(.45, 1.1, .31, .41)], 0);
+  k.m('plain', o.leg ?? col); for (const a of [-.17, .17]) for (const b of [-.62, .55]) k.loft([[0, .05], [.35, .055], [.8, .1]].map(([h, r]) => ring(a, h, b, r, r * 1.2, 6)), 0); k.pop();
+}
 export function parasol(k, x, y, z, c = 0xc8442e, c2 = 0xf0e6d0) { k.m('plain', 0xe8e4da).cyl(.06, .06, 2.4, x, y, z, 5); for (let i = 0; i < 8; i++) { const a = i / 8 * 2 * PI, b = (i + 1) / 8 * 2 * PI; k.m('plain', i % 2 ? c : c2).poly([[x + Math.cos(b) * 1.5, y + 2, z + Math.sin(b) * 1.5], [x + Math.cos(a) * 1.5, y + 2, z + Math.sin(a) * 1.5], [x, y + 2.7, z]], null, true); } k.m('plain', 0xe9e5d8).cyl(.6, .6, .1, x, y + .85, z, 8); }

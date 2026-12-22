@@ -1,6 +1,6 @@
 // Sampled centrelines and the meshes for ballast, sleepers and rails.
 import * as THREE from 'three';
-import { Kit, mats, rng } from './util.js';
+import { Kit, scaleOf, rng } from './util.js';
 
 export class Path {
   constructor(id, pts, o) {
@@ -23,7 +23,7 @@ export class Path {
 
 // Sweep an open cross-section [[side,up],...] along a path.
 export function sweep(k, path, s0, s1, sec, step = 2, upFn = null) {
-  const b = k.buf(), n = Math.max(1, Math.round((s1 - s0) / step)), sc = { gravel: 7, stone: 13, ashlar: 9 }[k.mt] || 6;
+  const b = k.buf(), n = Math.max(1, Math.round((s1 - s0) / step)), sc = scaleOf[k.mt] || 6;
   for (let q = 0; q + 1 < sec.length; q++) {
     const [a0, b0] = sec[q], [a1, b1] = sec[q + 1], w = Math.hypot(a1 - a0, b1 - b0), o = b.p.length / 3, nn = [-(b1 - b0) / w, (a1 - a0) / w];
     for (let i = 0; i <= n; i++) {
@@ -41,24 +41,24 @@ export function buildTrack(paths, onBridge) {
   for (const p of Object.values(paths)) {
     if (p.hidden) continue;
     const e = (id++ % 9) * .004, L = p.len;
-    if (!p.bare) { k.m('gravel', p.dark ? 0x847a6e : 0xb5a68f); sweep(k, p, 0, L, [[-3, .02 + e], [-1.9, .32 + e], [1.9, .32 + e], [3, .02 + e]], 2); }
-    k.m('plain', p.bare ? 0xa8875a : 0x9a5a36);
+    if (!p.bare) { k.m('gravel', p.dark ? 0x7d6f66 : /^(S|B\d)/.test(p.id) ? 0x8c7966 : 0xb09c8a); sweep(k, p, 0, L, [[-3, .02 + e], [-1.9, .32 + e], [1.9, .32 + e], [3, .02 + e]], 2); }
+    k.m('plain', p.bare ? 0xa8875a : 0x8a5130);
     for (const c of [-.86, .86]) {
-      const w = .09; sweep(k, p, 0, L, [[c - w, .42], [c - w, .7]], 2); sweep(k, p, 0, L, [[c + w, .7], [c + w, .42]], 2);
-      const h = k.hex; k.m('chrome', p.bare ? 0xc8a96c : 0xb8a798); sweep(k, p, 0, L, [[c - w * .8, .701 + e * .3], [c + w * .8, .701 + e * .3]], 2); k.m('plain', h);
+      const w = .065; sweep(k, p, 0, L, [[c - w * 1.7, .44], [c - w, .52], [c - w, .7]], 2); sweep(k, p, 0, L, [[c + w, .7], [c + w, .52], [c + w * 1.7, .44]], 2);
+      const h = k.hex; k.m('chrome', p.bare ? 0xc8a96c : 0xa58a74); sweep(k, p, 0, L, [[c - w * .8, .701 + e * .3], [c + w * .8, .701 + e * .3]], 2); k.m('plain', h);
     }
     const n = Math.round(L / .78);
     for (let i = 0; i < n; i++) { const s = (i + .5) / n * L, q = p.at(s), t = p.dir(s); sl.push(q[0], q[1] + (p.bare ? .02 : .24) + e, q[2], Math.atan2(-t[1], t[0]), p.bare ? 1 : 0, p.dark ? 1 : 0); }
   }
   const g = k.build({ cast: false });
-  const bx = new THREE.BoxGeometry(.38, .22, 2.9); bx.translate(0, .11, 0);
+  const bx = new THREE.BoxGeometry(.31, .2, 2.75); bx.translate(0, .11, 0);
   const ix = []; for (let f = 0; f < 6; f++) if (f !== 3) for (let i = 0; i < 6; i++) ix.push(bx.index.array[f * 6 + i]); bx.setIndex(ix);
   // Sleepers in a few spatial buckets so that off-screen walls are culled.
   const cells = {}; for (let i = 0; i < sl.length; i += 6) { const c = (sl[i] > 0 ? 1 : 0) + (sl[i + 2] > 80 ? 2 : sl[i + 2] > -100 ? 4 : 0); (cells[c] ||= []).push(i); }
-  const mt = new THREE.MeshLambertMaterial();
+  const mt = new THREE.MeshStandardMaterial({ roughness: .95 });
   for (const list of Object.values(cells)) {
     const im = new THREE.InstancedMesh(bx, mt, list.length); im.receiveShadow = true;
-    list.forEach((i, j) => { M.makeRotationY(sl[i + 3]); if (sl[i + 4]) M.scale(new THREE.Vector3(1, 1.8, 1)); M.setPosition(sl[i], sl[i + 1], sl[i + 2]); im.setMatrixAt(j, M); const v = .75 + r() * .5; col.setHex(sl[i + 4] ? 0x3a2f26 : sl[i + 5] ? 0x4a382c : 0x6b4a35).multiplyScalar(v); im.setColorAt(j, col); });
+    list.forEach((i, j) => { M.makeRotationY(sl[i + 3]); if (sl[i + 4]) M.scale(new THREE.Vector3(1, 1.8, 1)); M.setPosition(sl[i], sl[i + 1], sl[i + 2]); im.setMatrixAt(j, M); const v = .75 + r() * .5; col.setHex(sl[i + 4] ? 0x3a2f26 : sl[i + 5] ? 0x4a382c : 0x57463a).multiplyScalar(v); im.setColorAt(j, col); });
     im.computeBoundingSphere(); g.add(im);
   }
   return g;

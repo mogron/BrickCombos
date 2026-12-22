@@ -9,6 +9,7 @@ import { buildNature } from './nature.js';
 import { buildRoom, ceil } from './room.js';
 import { lampPts } from './buildings.js';
 import { Sim, buildFleet, TURNOUTS } from './sim.js';
+import { loadPhotos, patch, bakeHeights, roomEnv, U } from './look.js';
 import { Sound } from './sound.js';
 
 const $ = id => document.getElementById(id), tick = () => new Promise(r => setTimeout(r, 0)), q = new URLSearchParams(location.search);
@@ -18,29 +19,30 @@ const step = async (p, m) => { $('msg').textContent = m; $('bar').firstChild.sty
 async function start() {
   const canvas = $('view'), coarse = matchMedia('(pointer:coarse)').matches; let hq = (store.get('mb-hq') ?? (coarse ? '0' : '1')) === '1'; $('hq').checked = hq;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.toneMapping = THREE.NeutralToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
+  renderer.toneMapping = THREE.NeutralToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x1b1410);
   const cam = new THREE.PerspectiveCamera(50, 1, 1, 1600), ctl = new OrbitControls(cam, canvas); ctl.enableDamping = true; ctl.dampingFactor = .12; ctl.minDistance = 8; ctl.maxDistance = 900; ctl.zoomSpeed = .8; ctl.maxPolarAngle = Math.PI * .62;
-  await step(8, 'Laying track…'); initMaterials(); const P = makePaths(); await tick();
+  await step(8, 'Laying track…'); await loadPhotos(Math.min(hq ? 8 : 4, renderer.capabilities.getMaxAnisotropy())); initMaterials(hq); const P = makePaths(); await tick();
   await step(18, 'Shaping the hills…'); computeHeights(P); await tick();
   await step(34, 'Building the towns…'); const k = new Kit(11), dyn = { sem: [], barrier: [] }; setKit(k); buildScenery(k, P, dyn); await tick();
-  await step(52, 'Painting roads and meadows…'); scene.add(buildTerrain(P)); await tick();
-  await step(68, 'Planting trees…'); scene.add(buildNature(mats.rock.map, hq ? 1 : .55)); await tick();
+  await step(52, 'Painting roads and meadows…'); scene.add(buildTerrain(P, hq)); await tick();
+  await step(68, 'Planting trees…'); scene.add(buildNature(mats.rock, hq ? 1 : .55)); await tick();
   await step(80, 'Furnishing the attic…'); scene.add(k.build(), buildTrack(P)); const room = buildRoom(new THREE.TextureLoader()); scene.add(room.grp, room.up); await tick();
   await step(90, 'Putting trains on the rails…'); const sim = new Sim(P, scene, dyn); buildFleet(sim);
 
   // light: warm room spots by default, dim room with lit windows in the evening
-  const hemi = new THREE.HemisphereLight(0xfff5e8, 0xb8a288, 2.1), sun = new THREE.DirectionalLight(0xffecd2, 2.6); sun.position.set(-70, 330, 40); sun.target.position.set(10, 0, 0); sun.castShadow = true; const S = sun.shadow; S.mapSize.set(4096, 4096); const m = Math.min(4096, renderer.capabilities.maxTextureSize); S.mapSize.set(m, m); S.camera.left = -262; S.camera.right = 262; S.camera.top = 235; S.camera.bottom = -235; S.camera.near = 60; S.camera.far = 480; S.bias = -.0006; S.normalBias = .16; S.radius = 2; sun.up.set(1, 0, 0);
+  const hemi = new THREE.HemisphereLight(0xfff5e8, 0xb8a288, .5), sun = new THREE.DirectionalLight(0xffecd2, 2.6); sun.position.set(-70, 330, 40); sun.target.position.set(10, 0, 0); sun.castShadow = true; const S = sun.shadow; S.mapSize.set(4096, 4096); const m = Math.min(4096, renderer.capabilities.maxTextureSize); S.mapSize.set(m, m); S.camera.left = -262; S.camera.right = 262; S.camera.top = 235; S.camera.bottom = -235; S.camera.near = 60; S.camera.far = 480; S.bias = -.0006; S.normalBias = .16; S.radius = 2; sun.up.set(1, 0, 0);
   scene.add(hemi, sun, sun.target);
   const pts = [[114, 17, -98, 95], [157, 14, -10, 110], [30, 24, -196, 90], [40, 42, 222, 120], [-135, 20, -110, 110], [170, 20, 90, 100]].map(([x, y, z, d]) => { const l = new THREE.PointLight(0xffb566, 0, d, 1.1); l.position.set(x, y, z); scene.add(l); return l; });
   const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(lampPts.flatMap(p => p.slice(0, 3)), 3)); const gc = document.createElement('canvas'); gc.width = gc.height = 64; { const g = gc.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,226,170,1)'); r.addColorStop(.2, 'rgba(255,190,110,.5)'); r.addColorStop(1, 'rgba(255,160,70,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }
   const gm = new THREE.PointsMaterial({ map: new THREE.CanvasTexture(gc), size: 9, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), glow = new THREE.Points(gg, gm); scene.add(glow);
   const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(60), 3)); const hm = gm.clone(); hm.size = 5; const heads = new THREE.Points(hg, hm); heads.frustumCulled = false; scene.add(heads);
   const skies = room.grp.children.filter(o => o.name === 'sky'); let night = 0, nightT = 0;
-  const setLight = n => { hemi.intensity = 2.1 - 1.82 * n; hemi.color.setHex(0xfff5e8).lerp(new THREE.Color(0x7f93c8), n); sun.intensity = 2.3 - 2.05 * n; sun.color.setHex(0xffecd2).lerp(new THREE.Color(0x93a8dc), n); mats.win.emissiveIntensity = n * 1.5; mats.lamp.emissiveIntensity = .35 + n * 2; glow.visible = n > .02; gm.opacity = n * .85; hm.opacity = .25 + n * .75; pts.forEach(p => p.intensity = n * 130); renderer.toneMappingExposure = 1 + n * .25; for (const s of skies) { s.material.emissiveIntensity = .72 - n * .66; } sim.smoke.mat.uniforms.c.value.setScalar(.86 - n * .6); };
+  const setLight = n => { hemi.intensity = .55 - .45 * n; scene.environmentIntensity = 1.25 - 1.17 * n; U.pool.value = 1 - n; hemi.color.setHex(0xf6f6ff).lerp(new THREE.Color(0x7f93c8), n); sun.intensity = 2.9 - 2.7 * n; sun.color.setHex(0xfff6ea).lerp(new THREE.Color(0x93a8dc), n); mats.win.emissiveIntensity = n * 1.5; mats.lamp.emissiveIntensity = .35 + n * 2; glow.visible = n > .02; gm.opacity = n * .85; hm.opacity = .25 + n * .75; pts.forEach(p => p.intensity = n * 130); renderer.toneMappingExposure = .76 + n * .49; for (const s of skies) { s.material.emissiveIntensity = s.material.userData.day * (1 - n * .92); } sim.smoke.mat.uniforms.c.value.setScalar(.86 - n * .6); };
   setLight(0);
+  scene.environment = roomEnv(renderer); scene.traverse(o => { if (o.material) [].concat(o.material).forEach(patch); });
 
-  const size = () => { const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio || 1, hq ? 2 : 1.25); renderer.setPixelRatio(pr); renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = clamp(46 * Math.pow(1.5 / cam.aspect, .55), 40, 74); cam.updateProjectionMatrix(); sim.smoke.mat.uniforms.px.value = h * pr / (2 * Math.tan(cam.fov * Math.PI / 360)); };
+  let lean = 0; const size = () => { const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio || 1, hq ? 2 : 1.25); renderer.setPixelRatio(pr); renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = clamp(46 * Math.pow(1.5 / cam.aspect, .55), 40, 74); cam.updateProjectionMatrix(); sim.smoke.mat.uniforms.px.value = h * pr / (2 * Math.tan(cam.fov * Math.PI / 360)); };
   addEventListener('resize', size); size();
 
   // ---- viewpoints
@@ -85,11 +87,11 @@ async function start() {
     let n = 0; const hp = hg.attributes.position; for (const t of sim.trains) { const c = t.dir > 0 ? t.cars[0] : t.cars[t.cars.length - 1]; for (const l of c.v.lamps) if (n < 20) { tmp.set(l[0] * (c.v.kind === 'railbus' && t.dir < 0 ? 1 : 1), l[1], l[2]).applyMatrix4(c.g.matrixWorld); hp.setXYZ(n++, tmp.x, tmp.y, tmp.z); } } hg.setDrawRange(0, n); hp.needsUpdate = true;
     if ((ui += dt) > .12) { ui = 0; $('kmh').firstChild.nodeValue = sim.kmh(sel) + ' '; $('stat').textContent = sel.status; if (sel.shuttle || sel.turn === false) $('dir').textContent = sel.dir > 0 ? 'Reverse' : 'Forward'; for (const [id, L] of Object.entries(lines)) { const o = sim.E[id].own; for (const l of L) { l.style.stroke = o ? o.color : ''; l.classList.toggle('own', !!o); } } dots.forEach((d, i) => { const p = sim.pos(sim.trains[i], sim.trains[i].head - 6); d.g.setAttribute('transform', `translate(${p[0].toFixed(1)} ${p[2].toFixed(1)})`); d.c.setAttribute('r', sim.trains[i] === sel ? 13 : 9); }); snd.update(sel); }
     // drop resolution once if the device cannot keep up
-    acc += dt; slow++; if (acc > 4) { fps = slow / acc; acc = slow = 0; if (fps < 22 && !q.has('shot') && renderer.getPixelRatio() > 1) renderer.setPixelRatio(Math.max(.9, renderer.getPixelRatio() * .75)), size2(); }
+    acc += dt; slow++; if (acc > 4) { fps = slow / acc; acc = slow = 0; if (fps < 25 && !q.has('shot') && !lean) { lean = 1; scene.traverse(o => { if (o.name === 'fur') o.visible = false; }); } else if (fps < 22 && !q.has('shot') && renderer.getPixelRatio() > 1) renderer.setPixelRatio(Math.max(.9, renderer.getPixelRatio() * .75)), size2(); }
     renderer.render(scene, cam);
   };
   const size2 = () => renderer.setSize(innerWidth, innerHeight, false);
-  pick(sim.trains[0]); await step(96, 'Switching on the lights…'); renderer.shadowMap.needsUpdate = true; frame(performance.now()); room.up.visible = true;
+  pick(sim.trains[0]); await step(96, 'Switching on the lights…'); bakeHeights(renderer, scene, [room.grp, room.up, sim.smoke.p, glow, heads, ...sim.trains.flatMap(t => t.cars.map(c => c.g))]); renderer.shadowMap.needsUpdate = true; frame(performance.now()); room.up.visible = true;
   $('bar').firstChild.style.width = '100%'; $('load').classList.add('off'); setTimeout(() => $('load').hidden = true, 600); if (innerWidth > 760) document.body.dataset.tab = 'cab'; [...$('tabs').children][0].setAttribute('aria-pressed', 'true');
   window.__sim = { sim, cam, ctl, renderer, scene, goTo, setLight, setMode, pick, height, P, frame }; if (!q.has('shot')) renderer.setAnimationLoop(frame);
 }
