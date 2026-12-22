@@ -1,0 +1,279 @@
+// Shared helpers: random numbers, noise, procedural textures and the Kit geometry batcher.
+import * as THREE from 'three';
+
+export function rng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+export const lerp = (a, b, t) => a + (b - a) * t;
+export const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+
+// Tiling value-noise fBm in a 256x256 table; cheap to sample.
+const N = 256, table = new Float32Array(N * N);
+{
+  const r = rng(77);
+  let amp = 1, tot = 0;
+  for (let c = 8; c <= 128; c *= 2) {
+    const g = Float32Array.from({ length: c * c }, r), s = N / c;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const X = x / s, Y = y / s, xi = X | 0, yi = Y | 0;
+      let fx = X - xi, fy = Y - yi; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+      const x1 = (xi + 1) % c, y1 = (yi + 1) % c;
+      table[y * N + x] += amp * lerp(lerp(g[yi * c + xi], g[yi * c + x1], fx), lerp(g[y1 * c + xi], g[y1 * c + x1], fx), fy);
+    }
+    tot += amp; amp *= 0.55;
+  }
+  for (let i = 0; i < table.length; i++) table[i] /= tot;
+}
+export function noise(x, y) { // period 256, about 0..1 with mean .5
+  const xf = Math.floor(x), yf = Math.floor(y), fx = x - xf, fy = y - yf;
+  const x0 = xf & 255, y0 = (yf & 255) << 8, x1 = (xf + 1) & 255, y1 = ((yf + 1) & 255) << 8;
+  return lerp(lerp(table[y0 + x0], table[y0 + x1], fx), lerp(table[y1 + x0], table[y1 + x1], fx), fy);
+}
+
+export function canvas(w, h = w) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+export function tex(c, repeat = true) {
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+const grey = v => { v = clamp(v, 0, 255) | 0; return `rgb(${v},${v},${v})`; };
+function grain(c, amt, scale = 1) {
+  const g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height), p = d.data, r = rng(5);
+  for (let y = 0, i = 0; y < c.height; y++) for (let x = 0; x < c.width; x++, i += 4) {
+    const v = (noise(x * scale * 256 / c.width, y * scale * 256 / c.height) - 0.5) * amt * 2.2 + (r() - 0.5) * amt * 0.7;
+    p[i] += v; p[i + 1] += v; p[i + 2] += v;
+  }
+  g.putImageData(d, 0, 0); return c;
+}
+// Courses of blocks with bevel shading. warm = random hue shift between blocks.
+function blocks(size, rows, cols, { mortar = 90, base = 205, vary = 45, gap = 2, stagger = false, warm = 0, seed = 1 } = {}) {
+  const c = canvas(size), g = c.getContext('2d'), r = rng(seed);
+  g.fillStyle = grey(mortar); g.fillRect(0, 0, size, size);
+  const rh = size / rows;
+  for (let y = 0; y < rows; y++) {
+    const cuts = [];
+    if (stagger) for (let i = 0; i < cols; i++) cuts.push((i + (y % 2) / 2) * size / cols);
+    else { let x = r() * size / cols; while (x < size) { cuts.push(x); x += size / cols * (0.6 + r() * 0.9); } if (size - cuts[cuts.length - 1] + cuts[0] < size / cols * .4) cuts.pop(); }
+    cuts.forEach((x, i) => {
+      const x1 = i + 1 < cuts.length ? cuts[i + 1] : cuts[0] + size, v = base + (r() - 0.6) * vary, w = (r() - 0.5) * warm;
+      for (const o of [0, -size]) {
+        const X = x + gap / 2 + o, Y = y * rh + gap / 2, W = x1 - x - gap, H = rh - gap;
+        g.fillStyle = `rgb(${v + w | 0},${v | 0},${v - w | 0})`; g.fillRect(X, Y, W, H);
+        g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(X, Y, W, Math.max(1, H * .14));
+        g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(X, Y + H - Math.max(1, H * .16), W, Math.max(1, H * .16));
+      }
+    });
+  }
+  return grain(c, 18, 2);
+}
+function planks(size, n, seed, { line = 95, base = 215, vary = 40, knots = 0, streak = 26 } = {}) {
+  const c = canvas(size), g = c.getContext('2d'), r = rng(seed), w = size / n;
+  for (let i = 0; i < n; i++) {
+    const b = base + (r() - 0.5) * vary; g.fillStyle = grey(b); g.fillRect(i * w, 0, w + 1, size);
+    for (let k = 0; k < w * 1.2; k++) {
+      const x = i * w + r() * w; g.strokeStyle = `rgba(${r() < .5 ? '0,0,0' : '255,255,255'},${r() * streak / 255})`; g.lineWidth = .5 + r() * 1.6;
+      g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x + r() * 4 - 2, size * .3, x + r() * 4 - 2, size * .6, x, size); g.stroke();
+    }
+    for (let k = 0; k < knots; k++) if (r() < .75) {
+      const x = i * w + w * (.2 + r() * .6), y = r() * size, q = 1.5 + r() * w * .07;
+      g.fillStyle = 'rgba(90,40,10,.62)'; g.beginPath(); g.ellipse(x, y, q, q * 1.5, 0, 0, 7); g.fill();
+      g.strokeStyle = 'rgba(90,40,10,.3)'; g.lineWidth = 1.5; g.beginPath(); g.ellipse(x, y, q * 2, q * 4, 0, 0, 7); g.stroke();
+    }
+    g.fillStyle = grey(line); g.fillRect(i * w, 0, Math.max(1, w * .045), size);
+    g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(i * w + w * .045, 0, Math.max(1, w * .05), size);
+  }
+  return c;
+}
+function tiles(size, rows, cols, seed, vary = 40) {
+  const c = canvas(size), g = c.getContext('2d'), r = rng(seed), h = size / rows, w = size / cols;
+  for (let y = 0; y < rows; y++) for (let x = -1; x < cols; x++) {
+    const v = 205 + (r() - .55) * vary, X = (x + (y % 2) / 2) * w, gr = g.createLinearGradient(0, y * h, 0, (y + 1) * h);
+    gr.addColorStop(0, grey(v * .62)); gr.addColorStop(.3, grey(v * .92)); gr.addColorStop(1, grey(v * 1.12));
+    g.fillStyle = gr; g.fillRect(X, y * h, w + 1, h + 1);
+    g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(X, y * h, Math.max(1, w * .08), h);
+  }
+  return grain(c, 24, 1);
+}
+function speckle(size, seed, { base = 200, n = 5000, lo = 110, hi = 245, r0 = 1, r1 = 3 } = {}) {
+  const c = canvas(size), g = c.getContext('2d'), r = rng(seed);
+  g.fillStyle = grey(base); g.fillRect(0, 0, size, size);
+  for (let i = 0; i < n; i++) {
+    const x = r() * size, y = r() * size, q = r0 + r() * (r1 - r0), v = lerp(lo, hi, r());
+    for (const [ox, oy] of [[0, 0], [size, 0], [0, size]]) { g.fillStyle = grey(v); g.fillRect(x - ox, y - oy, q, q * (.6 + r() * .6)); }
+  }
+  return c;
+}
+function rockTex() {
+  const s = 512, c = canvas(s), g = c.getContext('2d'), d = g.createImageData(s, s), p = d.data;
+  for (let y = 0, i = 0; y < s; y++) for (let x = 0; x < s; x++, i += 4) {
+    const w = noise(x / 4, y / 4) * 60, l = noise(x / 16 + 40, (y + w) * .75), f = noise(x / 2, y / 2 + 90);
+    let v = 150 + l * 130 + (f - .5) * 80; if (l < .36) v -= (0.36 - l) * 600; v = clamp(v, 40, 250);
+    p[i] = v; p[i + 1] = v * .985; p[i + 2] = v * .95; p[i + 3] = 255;
+  }
+  g.putImageData(d, 0, 0); return c;
+}
+const flat = v => { const c = canvas(64), g = c.getContext('2d'); g.fillStyle = grey(v); g.fillRect(0, 0, 64, 64); return c; };
+
+// Text plates share one atlas.
+const atlas = canvas(2048, 1024), ag = atlas.getContext('2d');
+ag.fillStyle = '#fff'; ag.fillRect(0, 0, 2048, 1024);
+let ax = 4, ay = 4, ah = 0; const plates = new Map();
+export function plate(text, w, h, { bg = '#f4f1e6', fg = '#1a1a1a', font = 'bold', border = '', face = 'sans-serif', scale = .72, draw = null } = {}) {
+  const key = [text, w, h, bg, fg].join('|'); if (plates.has(key)) return plates.get(key);
+  const H = clamp(Math.round(h * 44), 20, 150), W = clamp(Math.round(H * w / h), 20, 1000);
+  if (ax + W + 4 > 2048) { ax = 4; ay += ah + 4; ah = 0; }
+  if (ay + H > 1020) return plates.values().next().value;
+  ag.save(); ag.translate(ax, ay); ag.beginPath(); ag.rect(0, 0, W, H); ag.clip();
+  ag.fillStyle = bg; ag.fillRect(0, 0, W, H);
+  if (draw) draw(ag, W, H);
+  if (border) { ag.strokeStyle = border; ag.lineWidth = Math.max(2, H * .09); ag.strokeRect(0, 0, W, H); }
+  if (text) {
+    const lines = text.split('\n'); ag.fillStyle = fg; ag.textAlign = 'center'; ag.textBaseline = 'middle';
+    lines.forEach((t, i) => { let q = H * scale / lines.length; ag.font = `${font} ${q}px ${face}`; const m = ag.measureText(t).width; if (m > W * .92) { q *= W * .92 / m; ag.font = `${font} ${q}px ${face}`; } ag.fillText(t, W / 2, H * (i + .54) / lines.length); });
+  }
+  ag.restore();
+  const u = [ax / 2048, 1 - (ay + H) / 1024, (ax + W) / 2048, 1 - ay / 1024];
+  ax += W + 4; ah = Math.max(ah, H); plates.set(key, u); atlasTex.needsUpdate = true; return u;
+}
+const atlasTex = tex(atlas, false);
+
+// name: [canvas, cm per repeat, material options]
+const defs = {
+  plain: [null, 1, {}],
+  gloss: [null, 1, { phong: true, shininess: 40, specular: 0x555555 }],
+  chrome: [null, 1, { phong: true, shininess: 90, specular: 0xffffff }],
+  stone: [() => blocks(512, 22, 11, { warm: 26, vary: 70, mortar: 120, gap: 3, seed: 3 }), 13],
+  ashlar: [() => blocks(512, 12, 6, { warm: 12, vary: 40, mortar: 115, gap: 2, seed: 8 }), 9],
+  brick: [() => blocks(512, 48, 16, { stagger: true, vary: 50, mortar: 185, gap: 1.6, base: 190, warm: 10, seed: 4 }), 5],
+  cobble: [() => blocks(512, 26, 22, { vary: 60, mortar: 95, gap: 3, seed: 6 }), 9],
+  tile: [() => tiles(512, 24, 26, 1), 8],
+  slate: [() => tiles(512, 28, 20, 2, 50), 9],
+  shingle: [() => tiles(512, 20, 24, 3, 60), 6],
+  plank: [() => planks(512, 20, 1), 6],
+  plaster: [() => grain(flat(236), 16, 1), 14],
+  gravel: [() => grain(speckle(512, 2, { base: 165, n: 26000, lo: 70, hi: 250, r0: 2, r1: 5 }), 20), 7],
+  coal: [() => speckle(256, 3, { base: 120, n: 6000, lo: 50, hi: 255, r0: 1, r1: 5 }), 4],
+  rock: [rockTex, 16],
+  pine: [() => planks(1024, 8, 9, { knots: 3, base: 215, vary: 34, line: 60, streak: 36 }), 90],
+  ply: [() => planks(512, 2, 12, { knots: 0, base: 225, vary: 6, line: 215, streak: 22 }), 70],
+  carpet: [() => grain(speckle(256, 8, { base: 200, n: 9000, lo: 150, hi: 240 }), 12), 30],
+  rough: [() => grain(speckle(512, 9, { base: 236, n: 1600, lo: 215, hi: 255, r0: 2, r1: 7 }), 12), 40],
+  cork: [() => speckle(256, 10, { base: 190, n: 5000, lo: 90, hi: 240, r0: 1, r1: 4 }), 12],
+  sign: [() => atlas, 1, { tex: atlasTex }],
+  win: [null, 1, { phong: true, shininess: 80, specular: 0x99aabb, emissive: 0xffb45a }],
+  lamp: [null, 1, { emissive: 0xffd9a0 }],
+  black: [null, 1, { basic: true }],
+};
+// The greyscale textures darken their tint; this brings the average back up.
+const GAIN = { tile: 1.75, slate: 1.7, shingle: 1.6, brick: 1.5, stone: 1.45, ashlar: 1.35, plank: 1.4, cobble: 1.5, gravel: 1.75, coal: 1.5, rock: 1.5, pine: 1.35, ply: 1.25, plaster: 1.15, rough: 1.5, carpet: 1.4, cork: 1.4, plain: 1.12, gloss: 1.1 };
+const DUST = new THREE.Color(0x94766c);
+export const mats = {}, scaleOf = {};
+export function initMaterials() {
+  for (const [n, [mk, s, o = {}]] of Object.entries(defs)) {
+    const p = { vertexColors: true, name: n };
+    if (mk) p.map = o.tex || tex(mk());
+    if (o.emissive !== undefined) { p.emissive = o.emissive; p.emissiveIntensity = 0; }
+    if (o.phong) { p.shininess = o.shininess; p.specular = o.specular; }
+    mats[n] = o.basic ? new THREE.MeshBasicMaterial(p) : o.phong ? new THREE.MeshPhongMaterial(p) : new THREE.MeshLambertMaterial(p);
+    scaleOf[n] = s;
+  }
+}
+
+const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), T = new THREE.Matrix4();
+// Collects primitives into one mesh per material. Units: cm. y is up; box() takes the bottom centre.
+export class Kit {
+  constructor(seed = 1) { this.b = {}; this.M = new THREE.Matrix4(); this.st = []; this.mt = 'plain'; this.c = new THREE.Color(); this.r = rng(seed); this.j = .05; }
+  m(mat, col) { this.mt = mat; if (col !== undefined) { this.hex = col; this.c.set(col); if (mat === 'tile') this.c.lerp(DUST, .42); this.c.multiplyScalar(GAIN[mat] || 1); } return this; }
+  push(x = 0, y = 0, z = 0, ry = 0, s = 1) { this.st.push(this.M.clone()); T.makeRotationY(ry); if (s !== 1) T.scale(A.set(s, s, s)); T.setPosition(x, y, z); this.M.multiply(T); return this; }
+  tilt(rx = 0, rz = 0) { T.makeRotationFromEuler(new THREE.Euler(rx, 0, rz)); this.M.multiply(T); return this; }
+  pop() { this.M = this.st.pop(); return this; }
+  buf(n = this.mt) { return this.b[n] || (this.b[n] = { p: [], n: [], u: [], c: [], i: [] }); }
+  // Convex polygon, counter-clockwise seen from outside.
+  poly(pts, uv, both) {
+    const b = this.buf(), o = b.p.length / 3, s = scaleOf[this.mt] || 1, jit = 1 + (this.r() - .5) * 2 * this.j;
+    A.set(...pts[0]); B.set(...pts[1]).sub(A); C.set(...pts[pts.length - 1]).sub(A);
+    const nx = new THREE.Vector3().crossVectors(B, C).normalize();
+    // u runs horizontally, v up the face, so courses stay level.
+    const U = Math.abs(nx.y) > .98 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0).cross(nx).normalize(), V = new THREE.Vector3().crossVectors(nx, U);
+    if (!uv && (this.mt === 'ply')) { const e = d => { let a = 1e9, z = -1e9; for (const q of pts) { const t = q[0] * d.x + q[1] * d.y + q[2] * d.z; a = Math.min(a, t); z = Math.max(z, t); } return z - a; }; if (e(U) > e(V)) { const t = U.clone(); U.copy(V); V.copy(t); } }
+    const nn = nx.clone().transformDirection(this.M);
+    pts.forEach((q, i) => {
+      A.set(q[0], q[1], q[2]);
+      if (uv) b.u.push(uv[i][0], uv[i][1]); else b.u.push(A.dot(U) / s, A.dot(V) / s);
+      A.applyMatrix4(this.M); b.p.push(A.x, A.y, A.z); b.n.push(nn.x, nn.y, nn.z); b.c.push(this.c.r * jit, this.c.g * jit, this.c.b * jit);
+    });
+    for (let i = 2; i < pts.length; i++) { b.i.push(o, o + i - 1, o + i); if (both) b.i.push(o, o + i, o + i - 1); }
+    return this;
+  }
+  box(w, h, d, x = 0, y = 0, z = 0, skip = '') {
+    const a = x - w / 2, b = x + w / 2, e = y, f = y + h, g = z - d / 2, k = z + d / 2;
+    if (!skip.includes('f')) this.poly([[a, e, k], [b, e, k], [b, f, k], [a, f, k]]);
+    if (!skip.includes('k')) this.poly([[b, e, g], [a, e, g], [a, f, g], [b, f, g]]);
+    if (!skip.includes('r')) this.poly([[b, e, k], [b, e, g], [b, f, g], [b, f, k]]);
+    if (!skip.includes('l')) this.poly([[a, e, g], [a, e, k], [a, f, k], [a, f, g]]);
+    if (!skip.includes('t')) this.poly([[a, f, k], [b, f, k], [b, f, g], [a, f, g]]);
+    if (!skip.includes('b') && y > .01) this.poly([[a, e, g], [b, e, g], [b, e, k], [a, e, k]]);
+    return this;
+  }
+  // Straight bar of square section between two points.
+  bar(p, q, t = .1, t2 = t) {
+    const a = new THREE.Vector3(...p), d = new THREE.Vector3(...q).sub(a), L = d.length(); if (L < 1e-4) return this;
+    d.normalize(); const up = Math.abs(d.y) > .99 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
+    const x = new THREE.Vector3().crossVectors(up, d).normalize(), y = new THREE.Vector3().crossVectors(d, x);
+    this.st.push(this.M.clone()); this.M.multiply(new THREE.Matrix4().makeBasis(x, y, d).setPosition(a));
+    const s = 'b'; this.box(t, t2, L, 0, -t2 / 2, L / 2, s); this.poly([[-t / 2, -t2 / 2, 0], [t / 2, -t2 / 2, 0], [t / 2, -t2 / 2, L], [-t / 2, -t2 / 2, L]]);
+    this.M = this.st.pop(); return this;
+  }
+  // Lathe-like tube along y; profile [[r,y],...], caps closed when r=0 ends are given.
+  lathe(prof, n = 12, x = 0, y = 0, z = 0) {
+    const b = this.buf(), s = scaleOf[this.mt] || 1, jit = 1 + (this.r() - .5) * 2 * this.j;
+    for (let k = 0; k + 1 < prof.length; k++) {
+      const [r0, y0] = prof[k], [r1, y1] = prof[k + 1], o = b.p.length / 3, dl = Math.hypot(r1 - r0, y1 - y0) || 1, ny = (r0 - r1) / dl, nr = (y1 - y0) / dl;
+      for (let i = 0; i <= n; i++) {
+        const t = i / n * Math.PI * 2, c = Math.cos(t), q = Math.sin(t);
+        for (const [r, yy] of [[r0, y0], [r1, y1]]) {
+          A.set(x + c * r, y + yy, z + q * r).applyMatrix4(this.M); B.set(c * nr, ny, q * nr).transformDirection(this.M);
+          b.p.push(A.x, A.y, A.z); b.n.push(B.x, B.y, B.z); b.u.push(-t * Math.max(r0, r1) / s, yy / s); b.c.push(this.c.r * jit, this.c.g * jit, this.c.b * jit);
+        }
+        if (i < n) { const a = o + i * 2; b.i.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+      }
+    }
+    return this;
+  }
+  cyl(r0, r1, h, x = 0, y = 0, z = 0, n = 10) { return this.lathe([[r0, 0], [r1, h], [0, h]], n, x, y, z); }
+  // Horizontal cylinder along local x, centred.
+  hcyl(r, L, x = 0, y = 0, z = 0, n = 12, r1 = r) {
+    this.st.push(this.M.clone()); T.makeRotationZ(-Math.PI / 2); T.setPosition(x - L / 2, y, z); this.M.multiply(T);
+    this.lathe([[0, 0], [r, 0], [r1, L], [0, L]], n); this.M = this.st.pop(); return this;
+  }
+  // Cylinder across the track (axis z), centred.
+  zcyl(r, L, x = 0, y = 0, z = 0, n = 12) {
+    this.st.push(this.M.clone()); T.makeRotationX(Math.PI / 2); T.setPosition(x, y, z - L / 2); this.M.multiply(T);
+    this.lathe([[0, 0], [r, 0], [r, L], [0, L]], n); this.M = this.st.pop(); return this;
+  }
+  text(t, w, h, x, y, z, o = {}) { // upright plate facing +z, centre x, bottom y
+    const u = plate(t, w, h, o), mt = this.mt, c = this.hex, j = this.j; this.m('sign', 0xffffff); this.j = 0;
+    this.poly([[x - w / 2, y, z], [x + w / 2, y, z], [x + w / 2, y + h, z], [x - w / 2, y + h, z]], [[u[0], u[1]], [u[2], u[1]], [u[2], u[3]], [u[0], u[3]]]);
+    this.j = j; return this.m(mt, c);
+  }
+  build(o = {}) {
+    const g = new THREE.Group();
+    for (const [n, b] of Object.entries(this.b)) {
+      if (!b.i.length) continue;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(b.u, 2)); geo.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3));
+      geo.setIndex(b.i); const m = new THREE.Mesh(geo, mats[n]);
+      m.castShadow = o.cast ?? (n !== 'black'); m.receiveShadow = o.receive ?? true; if (o.fixed) { m.matrixAutoUpdate = false; } g.add(m);
+    }
+    this.b = {}; return g;
+  }
+}

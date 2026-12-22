@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Attic model railway</title>
+<meta name="claude:search" content="An interactive 3D model of an H0 model railway in an attic room, rebuilt from photos. Six trains run on three levels past stations, a stone viaduct, a vineyard village and an engine depot. Visitors drive trains with a red hand-held throttle, set turnouts on a plywood track plan, ride in the cab and switch the room lights to evening. Also known as a train set simulator or Modellbahn simulation.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light;--ply:#d3954f;--ply2:#b87a38;--edge:#7a4a1e;--ink:#20140a;--strip:#fbf8ef;--red:#c4211b;--red2:#8f1512;--dark:#1b1410}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:#1b1410;color:var(--ink);font:500 16px/1.4 Barlow,"DIN Alternate",Arial,sans-serif;overflow:hidden;overscroll-behavior:none}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;min-height:44px}
+:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 6px #20140a}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+h1,h2,.lab{font-family:"Barlow Condensed","DIN Condensed","Arial Narrow",Arial,sans-serif;font-weight:600}
+#top{position:fixed;inset:0 0 auto 0;display:flex;gap:8px;align-items:flex-start;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));pointer-events:none}
+#top>*{pointer-events:auto}
+#views{display:flex;gap:6px;overflow-x:auto;flex:1;scrollbar-width:none;padding:3px}
+#views::-webkit-scrollbar{display:none}
+.pl{flex:none;background:var(--strip);color:var(--ink);border-radius:4px;padding:0 14px;font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif;font-weight:600;font-size:19px;box-shadow:0 0 0 2px var(--ink) inset,0 2px 6px #0008}
+.pl[aria-pressed=true]{background:var(--ink);color:var(--strip)}
+#tools{display:flex;gap:6px;padding:3px}
+.ic{width:44px;height:44px;padding:0;display:grid;place-items:center;background:var(--dark);color:var(--strip);border-radius:50%;box-shadow:0 2px 6px #0008}
+.ic[aria-pressed=true]{background:var(--strip);color:var(--ink)}
+.ic svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.card{position:fixed;bottom:max(12px,env(safe-area-inset-bottom));border-radius:8px;box-shadow:0 8px 24px #000a}
+#plan{left:max(12px,env(safe-area-inset-left));width:min(400px,calc(100vw - 24px));padding:12px 12px 10px;background:repeating-linear-gradient(91deg,#0000 0 7px,#7a4a1e14 7px 9px,#0000 9px 23px,#fff2 23px 24px),linear-gradient(#d99c56,#c98a45);border:3px solid var(--edge)}
+#plan h2{margin:0 0 2px;font-size:21px;line-height:1.1}
+#plan p{margin:4px 0 0;font-size:14px;line-height:1.3}
+#map{display:block;width:100%;height:auto;touch-action:manipulation}
+#map .t{fill:none;stroke:var(--strip);stroke-width:5;stroke-linecap:round}
+#map .h{stroke:#fbf8ef8c;stroke-dasharray:2 9;stroke-width:4}
+#map .own{stroke-width:8}
+#map text{font:600 17px "Barlow Condensed","Arial Narrow",Arial,sans-serif;fill:var(--ink)}
+#map .sw{cursor:pointer}
+#map .sw:focus-visible{outline:none}
+#map .sw:focus-visible .k{stroke:#fff;stroke-width:5}
+#cab{right:max(12px,env(safe-area-inset-right));width:min(300px,calc(100vw - 24px));padding:14px;background:linear-gradient(#d42a22,#b01c17);color:#fff;border-radius:22px;border:1px solid var(--red2);box-shadow:0 1px 0 #ff8d7a inset,0 -4px 0 var(--red2) inset,0 8px 24px #000a}
+#lcd{background:#b6c4a4;color:#1a2414;border-radius:6px;padding:8px 10px;box-shadow:0 2px 5px #0006 inset}
+#who{width:100%;height:44px;background:none;border:0;border-bottom:2px solid #1a241455;font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif;font-weight:600;font-size:20px;padding:0;color:#1a2414}
+#who option{background:#fff;color:#111}
+#read{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding-top:4px;font-size:15px;min-height:42px}
+#kmh{font:700 32px/1 "Barlow Condensed","Arial Narrow",Arial,sans-serif;white-space:nowrap}
+#kmh small{font-size:17px}
+#stat{text-align:right;line-height:1.15}
+#thr{appearance:none;-webkit-appearance:none;width:100%;height:52px;margin:10px 0 6px;background:none;touch-action:none}
+#thr::-webkit-slider-runnable-track{height:14px;border-radius:7px;background:repeating-linear-gradient(90deg,#fff9 0 2px,#0000 2px 10%),#6d0e0b;box-shadow:0 1px 3px #0009 inset}
+#thr::-moz-range-track{height:14px;border-radius:7px;background:#6d0e0b}
+#thr::-webkit-slider-thumb{-webkit-appearance:none;width:44px;height:44px;margin-top:-15px;border-radius:50%;background:radial-gradient(circle at 38% 30%,#555 0,#26262a 45%,#101013 100%);border:2px solid #0c0c0e;box-shadow:0 3px 6px #0009}
+#thr::-moz-range-thumb{width:40px;height:40px;border-radius:50%;background:#1c1c20;border:2px solid #0c0c0e}
+.keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.keys button{background:#1d1d21;color:#fff;border-radius:7px;font-weight:600;font-size:16px;padding:0 4px;box-shadow:0 3px 0 #000}
+.keys button:active{transform:translateY(2px);box-shadow:0 1px 0 #000}
+.keys button[aria-pressed=true]{background:#f0ede2;color:#1d1d21}
+#stop{background:#fff!important;color:var(--red)!important;font-weight:700}
+#tabs{display:none}
+#info{width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);border:3px solid var(--edge);border-radius:8px;background:var(--strip);color:var(--ink);padding:20px;overflow:auto}
+#info::backdrop{background:#120b06b0}
+#info h1{margin:0 0 10px;font-size:32px;line-height:1.05}
+#info h2{margin:16px 0 4px;font-size:21px}
+#info p,#info li{font-weight:400;line-height:1.5}#info p{margin:0 0 8px}#info ul{margin:0;padding-left:20px}
+#info button{background:var(--ink);color:#fff;border-radius:4px;padding:0 20px;margin-top:14px;font-weight:600}
+#load{position:fixed;inset:0;display:grid;place-content:center;gap:14px;background:linear-gradient(#d99c56,#c08040);text-align:center;padding:24px;transition:opacity .5s}
+#load h1{margin:0;font-size:clamp(34px,8vw,52px);line-height:1}
+#load p{margin:0;font-size:17px;max-width:34em}
+#bar{height:12px;width:min(420px,80vw);margin:auto;background:#7a4a1e55;border-radius:6px;overflow:hidden}
+#bar i{display:block;height:100%;width:4%;background:var(--strip)}
+#load.off{opacity:0;pointer-events:none}
+[hidden]{display:none!important}
+@media (max-width:760px),(max-height:560px){
+ #top{flex-wrap:wrap}#views{order:2;flex-basis:100%}#tools{margin-left:auto}
+ #tabs{display:flex;position:fixed;left:0;right:0;bottom:0;background:var(--dark);padding:6px 12px max(6px,env(safe-area-inset-bottom));gap:8px}
+ #tabs button{flex:1;background:#3a2a1e;color:var(--strip);border-radius:6px;font-weight:600;font-size:17px}#tabs button[aria-pressed=true]{background:var(--strip);color:var(--ink)}
+ .card{bottom:calc(64px + env(safe-area-inset-bottom))}
+ body:not([data-tab=plan]) #plan,body:not([data-tab=cab]) #cab{display:none}
+ #plan,#cab{left:12px;right:12px;width:auto;max-width:440px;margin:auto}
+}
+@media (max-height:560px){#plan,#cab{max-width:360px;margin:0 0 0 auto;max-height:calc(100% - 76px);overflow:auto}#top{padding-top:6px}}
+@media (prefers-reduced-motion:reduce){#load{transition:none}}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body data-tab="cab">
+<canvas id="view" tabindex="0" aria-label="3D view of the model railway. Drag to look around, pinch or scroll to zoom."></canvas>
+<div id="top"><div id="views" role="group" aria-label="Viewpoints"></div>
+<div id="tools">
+<button class="ic" id="night" aria-pressed="false" aria-label="Evening light" title="Evening light"><svg viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg></button>
+<button class="ic" id="snd" aria-pressed="false" aria-label="Sound" title="Sound"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></svg></button>
+<button class="ic" id="help" aria-label="About this model" title="About this model"><svg viewBox="0 0 24 24"><path d="M9 9a3 3 0 1 1 4.2 2.7c-.9.4-1.2 1-1.2 2.1M12 17.6v.1"/><circle cx="12" cy="12" r="10"/></svg></button></div></div>
+<section class="card" id="plan" aria-label="Track plan"><h2>Track plan</h2><svg id="map" viewBox="-222 -262 464 524"></svg><p id="hint">Tap a black button to set a turnout. Tap a train to drive it.</p></section>
+<section class="card" id="cab" aria-label="Throttle">
+<div id="lcd"><select id="who" aria-label="Train"></select><div id="read"><span id="kmh">0 <small>km/h</small></span><span id="stat"></span></div></div>
+<input id="thr" type="range" min="0" max="100" value="70" aria-label="Speed">
+<div class="keys"><button id="dir">Reverse</button><button id="stop">Stop</button><button id="whi">Whistle</button><button id="fol" aria-pressed="false">Follow</button><button id="rid" aria-pressed="false">Cab ride</button><button id="sta" aria-pressed="true">Halts</button></div></section>
+<nav id="tabs"><button data-t="cab">Drive</button><button data-t="plan">Track plan</button><button data-t="none">Hide</button></nav>
+<dialog id="info"><h1>Attic model railway</h1>
+<p>A walk-in reconstruction of an H0 (1:87) layout that runs around all four walls of an attic. It was modelled from 49 photos and a short video.</p>
+<h2>Getting around</h2><ul><li>Drag to turn, pinch or scroll to zoom, drag with two fingers or the right mouse button to move.</li><li>The plates along the top jump to places on the layout.</li><li>Pick a train on the red throttle, then drive, follow it or ride in the cab. “Halts” makes it stop at stations.</li><li>Keys: up and down for speed, space to stop, H for the whistle.</li></ul>
+<h2>What is guesswork</h2><ul><li>Dimensions are estimated by eye, assuming H0 track and buildings.</li><li>Hidden track was not photographed. The connection under Langenburg, the helix and the ramp behind the depot are assumptions.</li><li>Some signs could not be read, so the main station is just called “Bahnhof”.</li><li>Which trains run where is invented. The types follow the photos and the labels on the control desk.</li></ul>
+<h2>Graphics</h2><p><label><input type="checkbox" id="hq"> Sharper picture (needs a faster device)</label></p><button id="close">Close</button></dialog>
+<div id="load"><h1>Attic model railway</h1><p id="msg">Laying track…</p><div id="bar"><i></i></div></div>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
