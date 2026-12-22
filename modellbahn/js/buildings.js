@@ -22,9 +22,9 @@ export function win(k, x, y, w = 1.1, h = 1.5, o = {}) { // frame proud of the w
 export function archWin(k, x, y, w, h, o = {}) {
   const a = w / 2, sp = y + h - a, N = 10, z = .03, arc = r => Array.from({ length: N + 1 }, (_, i) => [x + Math.cos(PI * i / N) * r, sp + Math.sin(PI * i / N) * r]), A = arc(a), C = arc(a + .26), P = (p, d) => [p[0], p[1], d];
   k.m(o.door ? 'plank' : 'win', o.door ?? 0x20272c).poly([[x - a, y, z], [x + a, y, z], ...A.map(p => P(p, z))]);
-  k.m('ashlar', o.stone ?? 0xd9c8a2); for (let i = 0; i < N; i++) { k.poly([P(A[i], .16), P(C[i], .16), P(C[i + 1], .16), P(A[i + 1], .16)]); k.poly([P(A[i + 1], .16), P(A[i + 1], z), P(A[i], z), P(A[i], .16)]); } for (const s of [-1, 1]) k.box(.26, sp - y, .16, x + s * (a + .13), y, .08);
+  k.m(o.mat || 'ashlar', o.stone ?? 0xd9c8a2); for (let i = 0; i < N; i++) { k.poly([P(A[i], .16), P(C[i], .16), P(C[i + 1], .16), P(A[i + 1], .16)]); k.poly([P(A[i + 1], .16), P(A[i + 1], z), P(A[i], z), P(A[i], .16)]); } for (const s of [-1, 1]) k.box(.26, sp - y, .16, x + s * (a + .13), y, .08);
   if (o.door) { k.m('win', 0x20272c).poly([[x - a * .8, sp + .05, z + .02], [x + a * .8, sp + .05, z + .02], ...arc(a * .8).slice(1, -1).map(p => P([p[0], p[1] + .05], z + .02))]); k.m('plain', 0x3a1e10).box(w, .1, .08, x, sp - .05, z + .04).box(.06, sp - y, .06, x, y, z + .03); for (const s of [-1, 1]) for (const [q, H] of [[.12, .7], [1, .9]]) k.m('plain', 0x7a4626).box(a * .6, H, .03, x + s * a * .5, y + q, z + .02); }
-  else { if (o.grid) { k.m('plain', o.frame); for (let i = 1; i < 6; i++) k.box(w, .05, .05, x, y + (h - a * .6) * i / 6, z + .02); for (const s of [-1, 1]) k.box(.05, h - a * .5, .05, x + s * a * .4, y, z + .02); } k.m('plain', o.frame ?? 0xefe6cc).box(.07, h - .05, .05, x, y, z + .03).box(w, .07, .05, x, sp - .03, z + .03).box(w, .04, .04, x, y + (sp - y) * .5, z + .03); k.m('ashlar', o.stone ?? 0xd9c8a2).box(w + .7, .16, .3, x, y - .16, .12); }
+  else { if (o.grid) { k.m('plain', o.frame); for (let i = 1; i < 6; i++) k.box(w, .05, .05, x, y + (h - a * .6) * i / 6, z + .02); for (const s of [-1, 1]) k.box(.05, h - a * .5, .05, x + s * a * .4, y, z + .02); } k.m('plain', o.frame ?? 0xefe6cc).box(.07, h - .05, .05, x, y, z + .03).box(w, .07, .05, x, sp - .03, z + .03).box(w, .04, .04, x, y + (sp - y) * .5, z + .03); k.m(o.mat || 'ashlar', o.stone ?? 0xd9c8a2).box(w + .7, .16, .3, x, y - .16, .12); }
 }
 export function door(k, x, w = 1.2, h = 2.4, col = 0x5a3c26, o = {}) {
   k.m('plain', o.frame ?? 0xd9d2c0).box(w + .35, h + .2, .1, x, 0, .05); k.m('plank', col).box(w, h, .1, x, 0, .09);
@@ -55,7 +55,7 @@ export function roof(k, w, d, y, rh, ov = .8, mat = 'tile', col = 0x8a4636, o = 
   if (!o.noridge) k.m('plain', o.ridge ?? col).box(rx * 2, .22, .5, 0, yt - .1, 0);
 }
 export function chimney(k, x, z, y, h = 2.4, col = 0x8a4b38) { k.m('brick', col).box(1, h, 1, x, y, z); k.m('plain', 0x8f8a80).box(1.25, .22, 1.25, x, y + h, z); k.m('plain', 0x4a3a30).cyl(.22, .2, .5, x - .22, y + h + .2, z, 6).cyl(.22, .2, .5, x + .22, y + h + .2, z, 6); }
-export function dormer(k, x, z, y, w = 1.6, h = 1.2, mat = 'slate', col = 0x6a6e74, wl = ['plaster', 0xcfc6b4]) { k.push(x, y, z); k.m(...wl).box(w, h, 2.4, 0, 0, -1.2); win(k, 0, .25, w * .55, h * .6, { sill: 0 }); const e = w / 2 + .2; k.m(mat, col); k.poly([[e, h - .1, .3], [e, h - .1, -2.8], [0, h + w * .5, -2.8], [0, h + w * .5, .3]]); k.poly([[-e, h - .1, -2.8], [-e, h - .1, .3], [0, h + w * .5, .3], [0, h + w * .5, -2.8]]); k.m(...wl).poly([[-w / 2, h, .01], [w / 2, h, .01], [0, h + w * .5, .01]]); k.pop(); }
+export function dormer(k, x, z, y, w = 1.6, h = 1.2, mat = 'slate', col = 0x6a6e74, wl = ['plaster', 0xcfc6b4], pk = .5) { k.push(x, y, z); k.m(...wl).box(w, h, 2.4, 0, 0, -1.2); win(k, 0, .25, w * .55, h * .6, { sill: 0 }); const e = w / 2 + .2; k.m(mat, col); k.poly([[e, h - .1, .3], [e, h - .1, -2.8], [0, h + w * pk, -2.8], [0, h + w * pk, .3]]); k.poly([[-e, h - .1, -2.8], [-e, h - .1, .3], [0, h + w * pk, .3], [0, h + w * pk, -2.8]]); k.m(...wl).poly([[-w / 2, h, .01], [w / 2, h, .01], [0, h + w * pk, .01]]); k.pop(); }
 // General house. floors: [{h, wall:[mat,col], timber:n}]; openings per side per floor.
 export function house(k, o) {
   const { w, d, rh } = o, rf = o.roof || ['tile', 0x9a4a3c]; let y = 0;
@@ -80,7 +80,7 @@ export function house(k, o) {
   });
   roof(k, W, D, y + .22, rh, o.ov ?? .9, rf[0], rf[1], { hip: o.hip, half: o.half, ox: o.ox, trim: o.trim, ridge: o.ridge });
   for (const c of o.chim || []) chimney(k, c[0], c[1], y + rh * (1 - Math.abs(c[1]) / (D / 2)) - .6, c[2] ?? 2.2, c[3]);
-  for (const c of o.dorm || []) { const z = c[1]; k.push(0, 0, 0, z < 0 ? PI : 0); dormer(k, c[0], Math.abs(z), y + rh * (1 - Math.abs(z) / (D / 2)) - .1, c[2], c[3], rf[0], rf[1], c[4]); k.pop(); }
+  for (const c of o.dorm || []) { const z = c[1]; k.push(0, 0, 0, z < 0 ? PI : 0); dormer(k, c[0], Math.abs(z), y + rh * (1 - Math.abs(z) / (D / 2)) - .1, c[2], c[3], rf[0], rf[1], c[4], c[5]); k.pop(); }
   return y;
 }
 export function shed(k, w, d, h, rh, wall = 0x8a6a45, rf = ['slate', 0x6d6a68], o = {}) { // open or closed timber shed

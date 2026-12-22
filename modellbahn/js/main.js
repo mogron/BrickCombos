@@ -42,7 +42,7 @@ async function start() {
   setLight(0);
   scene.environment = roomEnv(renderer); scene.traverse(o => { if (o.material) [].concat(o.material).forEach(patch); });
 
-  let lean = 0; const size = () => { const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio || 1, hq ? 2 : 1.25); renderer.setPixelRatio(pr); renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = clamp(46 * Math.pow(1.5 / cam.aspect, .55), 40, 74); cam.updateProjectionMatrix(); sim.smoke.mat.uniforms.px.value = h * pr / (2 * Math.tan(cam.fov * Math.PI / 360)); };
+  let lean = 0; const furs = []; scene.traverse(o => { if (o.name === 'fur') { o.geometry.computeBoundingSphere(); furs.push(o); } }); const size = () => { const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio || 1, hq ? 2 : 1.25); renderer.setPixelRatio(pr); renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = clamp(46 * Math.pow(1.5 / cam.aspect, .55), 40, 74); cam.updateProjectionMatrix(); sim.smoke.mat.uniforms.px.value = h * pr / (2 * Math.tan(cam.fov * Math.PI / 360)); };
   addEventListener('resize', size); size();
 
   // ---- viewpoints
@@ -87,8 +87,8 @@ async function start() {
     let n = 0; const hp = hg.attributes.position; for (const t of sim.trains) { const c = t.dir > 0 ? t.cars[0] : t.cars[t.cars.length - 1]; for (const l of c.v.lamps) if (n < 20) { tmp.set(l[0] * (c.v.kind === 'railbus' && t.dir < 0 ? 1 : 1), l[1], l[2]).applyMatrix4(c.g.matrixWorld); hp.setXYZ(n++, tmp.x, tmp.y, tmp.z); } } hg.setDrawRange(0, n); hp.needsUpdate = true;
     if ((ui += dt) > .12) { ui = 0; $('kmh').firstChild.nodeValue = sim.kmh(sel) + ' '; $('stat').textContent = sel.status; if (sel.shuttle || sel.turn === false) $('dir').textContent = sel.dir > 0 ? 'Reverse' : 'Forward'; for (const [id, L] of Object.entries(lines)) { const o = sim.E[id].own; for (const l of L) { l.style.stroke = o ? o.color : ''; l.classList.toggle('own', !!o); } } dots.forEach((d, i) => { const p = sim.pos(sim.trains[i], sim.trains[i].head - 6); d.g.setAttribute('transform', `translate(${p[0].toFixed(1)} ${p[2].toFixed(1)})`); d.c.setAttribute('r', sim.trains[i] === sel ? 13 : 9); }); snd.update(sel); }
     // drop resolution once if the device cannot keep up
-    acc += dt; slow++; if (acc > 4) { fps = slow / acc; acc = slow = 0; if (fps < 25 && !q.has('shot') && !lean) { lean = 1; scene.traverse(o => { if (o.name === 'fur') o.visible = false; }); } else if (fps < 22 && !q.has('shot') && renderer.getPixelRatio() > 1) renderer.setPixelRatio(Math.max(.9, renderer.getPixelRatio() * .75)), size2(); }
-    renderer.render(scene, cam);
+    acc += dt; slow++; if (acc > 4) { fps = slow / acc; acc = slow = 0; if (fps < 25 && !q.has('shot') && !lean) { lean = 1; } else if (fps < 22 && !q.has('shot') && renderer.getPixelRatio() > 1) renderer.setPixelRatio(Math.max(.9, renderer.getPixelRatio() * .75)), size2(); }
+    for (const f of furs) f.visible = !lean && cam.position.distanceTo(f.geometry.boundingSphere.center) - f.geometry.boundingSphere.radius < 190; renderer.render(scene, cam);
   };
   const size2 = () => renderer.setSize(innerWidth, innerHeight, false);
   pick(sim.trains[0]); await step(96, 'Switching on the lights…'); bakeHeights(renderer, scene, [room.grp, room.up, sim.smoke.p, glow, heads, ...sim.trains.flatMap(t => t.cars.map(c => c.g))]); renderer.shadowMap.needsUpdate = true; frame(performance.now()); room.up.visible = true;
