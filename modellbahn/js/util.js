@@ -84,6 +84,19 @@ function speckle(size, seed, { base = 200, n = 5000, lo = 110, hi = 245, r0 = 1,
   }
   return c;
 }
+// Track ballast: individual broken stones with a lit and a shaded side, seamless.
+function stones() {
+  const S = 1024, c = canvas(S), g = c.getContext('2d'), r = rng(501); g.fillStyle = 'rgb(74,64,54)'; g.fillRect(0, 0, S, S);
+  for (let i = 0; i < 2600; i++) {
+    const x = r() * S, y = r() * S, R = 11 + r() * 15, n = 5 + (r() * 3 | 0), a0 = r() * 6.28, v = 118 + r() * 112, h = r(), P = Array.from({ length: n }, (_, k) => { const a = a0 + k / n * 6.283, q = R * (.75 + r() * .4); return [Math.cos(a) * q, Math.sin(a) * q * .82]; }), T = [r() * 5 - 2.5, r() * 5 - 3.5];
+    const C = m => `rgb(${v * m * (h < .3 ? 1.06 : 1) | 0},${v * m * (h < .3 ? .93 : .97) | 0},${v * m * (h < .3 ? .82 : h > .8 ? .96 : .86) | 0})`;
+    for (const ox of x < 30 ? [0, S] : x > S - 30 ? [0, -S] : [0]) for (const oy of y < 30 ? [0, S] : y > S - 30 ? [0, -S] : [0]) {
+      const X = x + ox, Y = y + oy, poly = (m, dx, dy, s) => { g.fillStyle = m; g.beginPath(); P.forEach(([a, b], k) => g[k ? 'lineTo' : 'moveTo'](X + a * s + dx, Y + b * s + dy)); g.fill(); };
+      poly('rgba(20,14,8,.55)', 2.5, 4, 1.06); poly(C(.66), 0, 0, 1); poly(C(1), T[0] * .5 - 1, T[1] * .5 - 2, .74); poly(C(1.13), T[0] - 1.5, T[1] - 2.5, .4);
+    }
+  }
+  return c;
+}
 function boards(horizontal) { // fine matchboarding, 16 boards per repeat, each with its own tone and grain
   const s = 512, c = canvas(s), g = c.getContext('2d'), r = rng(77), n = 16, w = s / n; if (horizontal) { g.translate(s, 0); g.rotate(Math.PI / 2); }
   for (let i = 0; i < n; i++) { const v = 178 + r() * 46; g.fillStyle = grey(v); g.fillRect(i * w, 0, w, s); for (let q = 0; q < 7; q++) { g.fillStyle = `rgba(${r() < .5 ? '0,0,0' : '255,255,255'},${.03 + r() * .07})`; g.fillRect(i * w + r() * w, r() * s * .6, 1 + r() * 2, s * (.2 + r() * .6)); } g.fillStyle = 'rgba(0,0,0,.62)'; g.fillRect(i * w, 0, 3, s); g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(i * w + 3, 0, 2, s); }
@@ -127,6 +140,7 @@ const defs = {
   cobble: ['cobble', 5.5, .85, 1], board: [() => boards(), 4.6, .8, .9], boardh: [() => boards(1), 4.6, .8, .9], tile: ['tile', 3.6, .8, 1.2], slate: ['slate', 4.2, .72, .8], shingle: ['tile', 3, .9, 1.3], plank: ['plank', 3.2, .82, 1.1],
   plaster: [() => grain(flat(236), 9, 1), 14, .95, .4], gravel: ['gravel', 8, 1, 1.4], sand: ['sand', 7, 1, .8], asphalt: ['asphalt', 10, .95, .5], coal: ['coal', 4, .42, 2], rock: ['rock', 13, 1, 2],
   pine: ['pine', 90, .42, .5], ply: ['ply', 60, .4, 0],
+  ballast: [() => stones(), 3.7, 1, 1.2],
   carpet: [() => grain(speckle(256, 8, { base: 200, n: 9000, lo: 150, hi: 240 }), 12), 30, 1, .6], rough: [() => grain(speckle(512, 9, { base: 236, n: 1600, lo: 222, hi: 250, r0: 2, r1: 7 }), 8), 40, 1, .8], cork: [() => speckle(256, 10, { base: 190, n: 5000, lo: 90, hi: 240, r0: 1, r1: 4 }), 12, 1, .4],
   sign: [() => atlas, 1, .6, 0, { map: atlasTex }], win: [null, 1, .12, 0, { emissive: 0xffb45a }], glass: [null, 1, .12, 0], lamp: [null, 1, .5, 0, { emissive: 0xffd9a0 }], black: [null, 1, 1, 0, { basic: true }],
   water: [() => soft(), 9, .2, 0], glowwall: ['stone', 7, 1, 0],
@@ -215,7 +229,7 @@ export class Kit {
   snap() { const o = {}; for (const n in this.b) o[n] = this.b[n].p.length; return o; }
   wash(s, { amt = .3, dust = .25, dy = .6, scale = 5 } = {}) {
     const y0 = this.M.elements[13];
-    for (const n of ['plain', 'gloss', 'plank', 'board']) { const b = this.b[n]; if (!b) continue; for (let i = s[n] || 0; i < b.p.length; i += 3) {
+    for (const n of ['plain', 'gloss', 'plank', 'board', 'boardh']) { const b = this.b[n]; if (!b) continue; for (let i = s[n] || 0; i < b.p.length; i += 3) {
       const x = b.p[i], y = b.p[i + 1], z = b.p[i + 2], v = Math.sin(x * scale + 1.7 * Math.sin(z * scale * .8 + y * 3)) * Math.sin(y * scale * 1.3 + z * scale), f = 1 + amt * (b.n[i + 1] * .75 - .12 + v * .3), d = dust * Math.max(0, 1 - (y - y0) / dy);
       b.c[i] = b.c[i] * f * (1 - d) + .30 * d; b.c[i + 1] = b.c[i + 1] * f * (1 - d) + .235 * d; b.c[i + 2] = b.c[i + 2] * f * (1 - d) + .16 * d; } }
     return this;
