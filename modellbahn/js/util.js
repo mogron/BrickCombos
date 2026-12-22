@@ -84,6 +84,11 @@ function speckle(size, seed, { base = 200, n = 5000, lo = 110, hi = 245, r0 = 1,
   }
   return c;
 }
+function boards(horizontal) { // fine matchboarding, 16 boards per repeat, each with its own tone and grain
+  const s = 512, c = canvas(s), g = c.getContext('2d'), r = rng(77), n = 16, w = s / n; if (horizontal) { g.translate(s, 0); g.rotate(Math.PI / 2); }
+  for (let i = 0; i < n; i++) { const v = 178 + r() * 46; g.fillStyle = grey(v); g.fillRect(i * w, 0, w, s); for (let q = 0; q < 7; q++) { g.fillStyle = `rgba(${r() < .5 ? '0,0,0' : '255,255,255'},${.03 + r() * .07})`; g.fillRect(i * w + r() * w, r() * s * .6, 1 + r() * 2, s * (.2 + r() * .6)); } g.fillStyle = 'rgba(0,0,0,.62)'; g.fillRect(i * w, 0, 3, s); g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(i * w + 3, 0, 2, s); }
+  return grain(c, 14, 2);
+}
 function railing() { // hand rail, foot rail and balusters on a transparent ground
   const c = canvas(256), g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 6, 256, 20); g.fillRect(0, 214, 256, 16); for (let i = 0; i < 6; i++) g.fillRect(12 + i * 42.67, 10, 15, 230); return c;
 }
@@ -98,7 +103,7 @@ export function plate(text, w, h, { bg = '#f4f1e6', fg = '#1a1a1a', font = 'bold
   const H = clamp(Math.round(h * 44), 20, 150), W = clamp(Math.round(H * w / h), 20, 1000);
   if (ax + W + 4 > 2048) { ax = 4; ay += ah + 4; ah = 0; }
   if (ay + H > 1020) return plates.values().next().value;
-  ag.save(); ag.translate(ax, ay); ag.beginPath(); ag.rect(0, 0, W, H); ag.clip();
+  ag.save(); ag.translate(ax, ay); ag.fillStyle = bg; ag.fillRect(-2, -2, W + 4, H + 4); ag.beginPath(); ag.rect(0, 0, W, H); ag.clip();
   ag.fillStyle = bg; ag.fillRect(0, 0, W, H);
   if (draw) draw(ag, W, H);
   if (border) { ag.strokeStyle = border; ag.lineWidth = Math.max(2, H * .09); ag.strokeRect(0, 0, W, H); }
@@ -117,7 +122,7 @@ const defs = {
   plain: [null, 1, .82, 0], gloss: [null, 1, .3, 0], chrome: [null, 1, .34, 0, { metalness: .75 }],
   stone: ['stone', 7, .95, 1.6], ashlar: ['stone', 6, .95, .8], rubble: ['rubble', 6, .95, 1.5],
   brick: [() => blocks(512, 48, 16, { stagger: true, vary: 50, mortar: 185, gap: 1.6, base: 190, warm: 10, seed: 4 }), 5, .92, .6],
-  cobble: ['cobble', 5.5, .85, 1], tile: ['tile', 3.6, .8, 1.2], slate: ['slate', 4.2, .72, .8], shingle: ['tile', 3, .9, 1.3], plank: ['plank', 3.2, .82, 1.1],
+  cobble: ['cobble', 5.5, .85, 1], board: [() => boards(), 4.6, .8, .9], boardh: [() => boards(1), 4.6, .8, .9], tile: ['tile', 3.6, .8, 1.2], slate: ['slate', 4.2, .72, .8], shingle: ['tile', 3, .9, 1.3], plank: ['plank', 3.2, .82, 1.1],
   plaster: [() => grain(flat(236), 9, 1), 14, .95, .4], gravel: ['gravel', 8, 1, 1.4], sand: ['sand', 7, 1, .8], asphalt: ['asphalt', 10, .95, .5], coal: ['coal', 4, .42, 2], rock: ['rock', 13, 1, 2],
   pine: ['pine', 90, .42, .5], ply: ['ply', 60, .4, 0],
   carpet: [() => grain(speckle(256, 8, { base: 200, n: 9000, lo: 150, hi: 240 }), 12), 30, 1, .6], rough: [() => grain(speckle(512, 9, { base: 236, n: 1600, lo: 222, hi: 250, r0: 2, r1: 7 }), 8), 40, 1, .8], cork: [() => speckle(256, 10, { base: 190, n: 5000, lo: 90, hi: 240, r0: 1, r1: 4 }), 12, 1, .4],
@@ -127,7 +132,7 @@ const defs = {
 // Vertex tints mean "average colour of the surface", so each texture is divided by its own mean.
 const mean = c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let s = 0; for (let i = 0; i < d.length; i += 16) s += Math.pow(d[i + 1] / 255, 2.2); return s / (d.length / 16); };
 const BOOST = { brick: 1.35 }, GAIN = { plain: 1.05, gloss: 1, coal: 1 / .3 };
-const DUST = new THREE.Color(0x7d5a56);
+const DUST = new THREE.Color(0x86604e);
 export const mats = {}, scaleOf = {};
 export function initMaterials(hq) {
   for (const [n, [src, s, rough, bump, o = {}]] of Object.entries(defs)) {
@@ -145,7 +150,7 @@ const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(),
 // Collects primitives into one mesh per material. Units: cm. y is up; box() takes the bottom centre.
 export class Kit {
   constructor(seed = 1) { this.b = {}; this.M = new THREE.Matrix4(); this.st = []; this.mt = 'plain'; this.c = new THREE.Color(); this.r = rng(seed); this.j = .05; }
-  m(mat, col) { this.mt = mat; if (col !== undefined) { this.hex = col; this.c.set(col); if (mat === 'tile') this.c.lerp(DUST, .55); this.c.multiplyScalar(GAIN[mat] || 1); } return this; }
+  m(mat, col) { this.mt = mat; if (col !== undefined) { this.hex = col; this.c.set(col); if (mat === 'tile') this.c.lerp(DUST, .62); this.c.multiplyScalar(GAIN[mat] || 1); } return this; }
   push(x = 0, y = 0, z = 0, ry = 0, s = 1) { this.st.push(this.M.clone()); T.makeRotationY(ry); if (s !== 1) T.scale(A.set(s, s, s)); T.setPosition(x, y, z); this.M.multiply(T); return this; }
   tilt(rx = 0, rz = 0) { T.makeRotationFromEuler(new THREE.Euler(rx, 0, rz)); this.M.multiply(T); return this; }
   pop() { this.M = this.st.pop(); return this; }

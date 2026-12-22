@@ -11,7 +11,7 @@ export function win(k, x, y, w = 1.1, h = 1.5, o = {}) { // frame proud of the w
   k.m('win', o.glass ?? 0x20272c); k.poly([[x - a, y, z], [x + a, y, z], [x + a, y + h, z], [x - a, y + h, z]]);
   if (h > .9 && w > .6) { k.m('plain', o.curt ?? 0xb9b3a4); for (const s of [-1, 1]) { const e = x + s * a, i = x + s * a * .52; k.poly(s < 0 ? [[e, y, z + .012], [i, y, z + .012], [x + s * a * .3, y + h, z + .012], [e, y + h, z + .012]] : [[i, y, z + .012], [e, y, z + .012], [e, y + h, z + .012], [x + s * a * .3, y + h, z + .012]]); } }
   k.m('plain', fr); for (const s of [-1, 1]) bar(x + s * (a + f / 2), y - f, f, h + f * 2, .15); bar(x, y + h, w, f, .15); bar(x, y - f, w, f, .15);
-  bar(x, y, .07, h, .06); bar(x, y + h * .64, w, .06, .06); if (w > .8) for (const s of [-1, 1]) bar(x + s * a * .5, y, .035, h, .045); bar(x, y + h * .32, w, .035, .045);
+  bar(x, y, .07, h, .06); if (w > 1.7) for (const s of [-1, 1]) bar(x + s * a * .66, y, .06, h, .06); bar(x, y + h * .64, w, .06, .06); if (w > .8) for (const s of [-1, 1]) bar(x + s * a * .5, y, .035, h, .045); bar(x, y + h * .32, w, .035, .045);
   if (o.sill !== 0) k.m('plain', o.sillc ?? 0xb8ae9c).box(w + .45, .12, .3, x, y - .24, .15);
   if (o.box) { k.m('plain', 0x5c4028).box(w, .2, .26, x, y - .1, .3); k.m('plain', 0x5d6f30).box(w * .96, .22, .3, x, y + .1, .3); k.m('plain', o.box); for (let i = 0; i < 6; i++) k.box(.13, .13, .13, x + (i / 5 - .5) * w * .9, y + .22 + (i % 2) * .1, .34 + (i % 3) * .06); }
   if (o.shut) { k.m('plank', o.shut); for (const s of [-1, 1]) k.box(w * .5, h + .1, .08, x + s * (w * .75 + .18), y - .05, .08); }
@@ -24,7 +24,7 @@ export function archWin(k, x, y, w, h, o = {}) {
   k.m(o.door ? 'plank' : 'win', o.door ?? 0x20272c).poly([[x - a, y, z], [x + a, y, z], ...A.map(p => P(p, z))]);
   k.m('ashlar', o.stone ?? 0xd9c8a2); for (let i = 0; i < N; i++) { k.poly([P(A[i], .16), P(C[i], .16), P(C[i + 1], .16), P(A[i + 1], .16)]); k.poly([P(A[i + 1], .16), P(A[i + 1], z), P(A[i], z), P(A[i], .16)]); } for (const s of [-1, 1]) k.box(.26, sp - y, .16, x + s * (a + .13), y, .08);
   if (o.door) { k.m('win', 0x20272c).poly([[x - a * .8, sp + .05, z + .02], [x + a * .8, sp + .05, z + .02], ...arc(a * .8).slice(1, -1).map(p => P([p[0], p[1] + .05], z + .02))]); k.m('plain', 0x3a1e10).box(w, .1, .08, x, sp - .05, z + .04).box(.06, sp - y, .06, x, y, z + .03); for (const s of [-1, 1]) for (const [q, H] of [[.12, .7], [1, .9]]) k.m('plain', 0x7a4626).box(a * .6, H, .03, x + s * a * .5, y + q, z + .02); }
-  else { k.m('plain', o.frame ?? 0xefe6cc).box(.07, h - .05, .05, x, y, z + .03).box(w, .07, .05, x, sp - .03, z + .03).box(w, .04, .04, x, y + (sp - y) * .5, z + .03); k.m('ashlar', o.stone ?? 0xd9c8a2).box(w + .7, .16, .3, x, y - .16, .12); }
+  else { if (o.grid) { k.m('plain', o.frame); for (let i = 1; i < 6; i++) k.box(w, .05, .05, x, y + (h - a * .6) * i / 6, z + .02); for (const s of [-1, 1]) k.box(.05, h - a * .5, .05, x + s * a * .4, y, z + .02); } k.m('plain', o.frame ?? 0xefe6cc).box(.07, h - .05, .05, x, y, z + .03).box(w, .07, .05, x, sp - .03, z + .03).box(w, .04, .04, x, y + (sp - y) * .5, z + .03); k.m('ashlar', o.stone ?? 0xd9c8a2).box(w + .7, .16, .3, x, y - .16, .12); }
 }
 export function door(k, x, w = 1.2, h = 2.4, col = 0x5a3c26, o = {}) {
   k.m('plain', o.frame ?? 0xd9d2c0).box(w + .35, h + .2, .1, x, 0, .05); k.m('plank', col).box(w, h, .1, x, 0, .09);
@@ -55,7 +55,7 @@ export function roof(k, w, d, y, rh, ov = .8, mat = 'tile', col = 0x8a4636, o = 
   if (!o.noridge) k.m('plain', o.ridge ?? col).box(rx * 2, .22, .5, 0, yt - .1, 0);
 }
 export function chimney(k, x, z, y, h = 2.4, col = 0x8a4b38) { k.m('brick', col).box(1, h, 1, x, y, z); k.m('plain', 0x8f8a80).box(1.25, .22, 1.25, x, y + h, z); k.m('plain', 0x4a3a30).cyl(.22, .2, .5, x - .22, y + h + .2, z, 6).cyl(.22, .2, .5, x + .22, y + h + .2, z, 6); }
-export function dormer(k, x, z, y, w = 1.6, h = 1.2, mat = 'slate', col = 0x6a6e74) { k.push(x, y, z); k.m('plaster', 0xcfc6b4).box(w, h, 2.4, 0, 0, -1.2); win(k, 0, .25, w * .55, h * .6, { sill: 0 }); const e = w / 2 + .2; k.m(mat, col); k.poly([[e, h - .1, .3], [e, h - .1, -2.8], [0, h + w * .5, -2.8], [0, h + w * .5, .3]]); k.poly([[-e, h - .1, -2.8], [-e, h - .1, .3], [0, h + w * .5, .3], [0, h + w * .5, -2.8]]); k.m('plaster', 0xcfc6b4).poly([[-w / 2, h, .01], [w / 2, h, .01], [0, h + w * .5, .01]]); k.pop(); }
+export function dormer(k, x, z, y, w = 1.6, h = 1.2, mat = 'slate', col = 0x6a6e74, wl = ['plaster', 0xcfc6b4]) { k.push(x, y, z); k.m(...wl).box(w, h, 2.4, 0, 0, -1.2); win(k, 0, .25, w * .55, h * .6, { sill: 0 }); const e = w / 2 + .2; k.m(mat, col); k.poly([[e, h - .1, .3], [e, h - .1, -2.8], [0, h + w * .5, -2.8], [0, h + w * .5, .3]]); k.poly([[-e, h - .1, -2.8], [-e, h - .1, .3], [0, h + w * .5, .3], [0, h + w * .5, -2.8]]); k.m(...wl).poly([[-w / 2, h, .01], [w / 2, h, .01], [0, h + w * .5, .01]]); k.pop(); }
 // General house. floors: [{h, wall:[mat,col], timber:n}]; openings per side per floor.
 export function house(k, o) {
   const { w, d, rh } = o, rf = o.roof || ['tile', 0x9a4a3c]; let y = 0;
@@ -67,8 +67,8 @@ export function house(k, o) {
     for (const s of 'fbrl') face(k, s, W, D, () => {
       const L = s === 'f' || s === 'b' ? W : D;
       if (f.timber) timber(k, L, y, y + f.h, Math.max(2, Math.round(L / (f.bay || 2.6))), f.tcol, f.topt);
-      const list = f[s]; if (list) for (const [x, kind, a] of list) { if (kind === 'a') { archWin(k, x, y + a[2], a[0], a[1], a[3]); } else if (kind === 'd') { k.push(0, y - (y > 1 ? 0 : .5), 0); door(k, x, ...(a || [])); k.pop(); } else win(k, x, y + (f.sy ?? f.h * .32), f.ww ?? 1.1, f.wh ?? f.h * .44, { shut: f.shut, frame: f.frame, lintel: f.lintel, box: f.box }); }
-      else if (list === undefined && f.auto !== 0) { const n = Math.max(1, Math.floor(L / (f.sp || 3.4))); for (let i = 0; i < n; i++) win(k, (i - (n - 1) / 2) * L / n, y + (f.sy ?? f.h * .32), f.ww ?? 1.1, f.wh ?? f.h * .44, { shut: f.shut, frame: f.frame, lintel: f.lintel, box: f.box }); }
+      const list = f[s]; if (list) for (const [x, kind, a] of list) { if (kind === 'a') { archWin(k, x, y + a[2], a[0], a[1], a[3]); } else if (kind === 'd') { k.push(0, y - (y > 1 ? 0 : .5), 0); door(k, x, ...(a || [])); k.pop(); } else win(k, x, y + (f.sy ?? f.h * .32), f.ww ?? 1.1, f.wh ?? f.h * .44, { shut: f.shut, frame: f.frame, lintel: f.lintel, box: f.box, ...f.wo }); }
+      else if (list === undefined && f.auto !== 0) { const n = Math.max(1, Math.floor(L / (f.sp || 3.4))); for (let i = 0; i < n; i++) win(k, (i - (n - 1) / 2) * L / n, y + (f.sy ?? f.h * .32), f.ww ?? 1.1, f.wh ?? f.h * .44, { shut: f.shut, frame: f.frame, lintel: f.lintel, box: f.box, ...f.wo }); }
     });
     y += f.h;
   }
@@ -80,14 +80,14 @@ export function house(k, o) {
   });
   roof(k, W, D, y + .22, rh, o.ov ?? .9, rf[0], rf[1], { hip: o.hip, half: o.half, ox: o.ox, trim: o.trim, ridge: o.ridge });
   for (const c of o.chim || []) chimney(k, c[0], c[1], y + rh * (1 - Math.abs(c[1]) / (D / 2)) - .6, c[2] ?? 2.2, c[3]);
-  for (const c of o.dorm || []) { const z = c[1]; k.push(0, 0, 0, z < 0 ? PI : 0); dormer(k, c[0], Math.abs(z), y + rh * (1 - Math.abs(z) / (D / 2)) - .1, c[2], c[3], rf[0], rf[1]); k.pop(); }
+  for (const c of o.dorm || []) { const z = c[1]; k.push(0, 0, 0, z < 0 ? PI : 0); dormer(k, c[0], Math.abs(z), y + rh * (1 - Math.abs(z) / (D / 2)) - .1, c[2], c[3], rf[0], rf[1], c[4]); k.pop(); }
   return y;
 }
 export function shed(k, w, d, h, rh, wall = 0x8a6a45, rf = ['slate', 0x6d6a68], o = {}) { // open or closed timber shed
   k.m('stone', 0xa9a092).box(w, 3.2, d, 0, -3, 0);
-  if (o.open) { k.m('plain', wall); for (let i = 0; i <= (o.posts || 3); i++) for (const z of [-1, 1]) k.box(.35, h, .35, (i / (o.posts || 3) - .5) * (w - .4), .2, z * (d / 2 - .2)); if (o.back) k.m('plank', wall).box(w, h, .2, 0, .2, -d / 2 + .1); }
-  else { k.m('plank', wall).box(w, h, d, 0, .2, 0, 'tb'); if (o.doors) face(k, 'f', w, d, () => { for (const x of o.doors) door(k, x, o.dw || 2, h * .85, o.dc || 0x5d4228, { frame: 0x5d4a35 }); }); if (o.win) face(k, o.wside || 'f', w, d, () => { for (const x of o.win) win(k, x, h * .4, .9, h * .3); }); for (const s of 'rl') face(k, s, w, d, () => { k.m('plank', wall); if (!o.mono) gableTri(k, d, h + .2, rh); }); }
-  if (o.mono) { const e = .6; k.m(...rf); k.poly([[-w / 2 - e, h + .2, d / 2 + e], [w / 2 + e, h + .2, d / 2 + e], [w / 2 + e, h + .2 + rh, -d / 2 - e], [-w / 2 - e, h + .2 + rh, -d / 2 - e]]); k.m('plain', 0x5b4838); k.poly([[w / 2 + e, h, d / 2 + e], [-w / 2 - e, h, d / 2 + e], [-w / 2 - e, h + rh, -d / 2 - e], [w / 2 + e, h + rh, -d / 2 - e]]); k.box(w + e * 2, .25, .1, 0, h, d / 2 + e); if (!o.open) { for (const x of [-1, 1]) k.m('plank', wall).poly(x > 0 ? [[w / 2, h, d / 2], [w / 2, h, -d / 2], [w / 2, h + rh, -d / 2]] : [[-w / 2, h, -d / 2], [-w / 2, h, d / 2], [-w / 2, h + rh, -d / 2]]); k.poly([[w / 2, h, -d / 2], [-w / 2, h, -d / 2], [-w / 2, h + rh, -d / 2], [w / 2, h + rh, -d / 2]]); } }
+  if (o.open) { k.m('plain', wall); for (let i = 0; i <= (o.posts || 3); i++) for (const z of [-1, 1]) k.box(.35, h, .35, (i / (o.posts || 3) - .5) * (w - .4), .2, z * (d / 2 - .2)); if (o.back) k.m('board', wall).box(w, h, .2, 0, .2, -d / 2 + .1); }
+  else { k.m('board', wall).box(w, h, d, 0, .2, 0, 'tb'); if (o.doors) face(k, 'f', w, d, () => { for (const x of o.doors) door(k, x, o.dw || 2, h * .85, o.dc || 0x5d4228, { frame: 0x5d4a35 }); }); if (o.win) face(k, o.wside || 'f', w, d, () => { for (const x of o.win) win(k, x, h * .4, .9, h * .3); }); for (const s of 'rl') face(k, s, w, d, () => { k.m('board', wall); if (!o.mono) gableTri(k, d, h + .2, rh); }); }
+  if (o.mono) { const e = .6; k.m(...rf); k.poly([[-w / 2 - e, h + .2, d / 2 + e], [w / 2 + e, h + .2, d / 2 + e], [w / 2 + e, h + .2 + rh, -d / 2 - e], [-w / 2 - e, h + .2 + rh, -d / 2 - e]]); k.m('plain', 0x5b4838); k.poly([[w / 2 + e, h, d / 2 + e], [-w / 2 - e, h, d / 2 + e], [-w / 2 - e, h + rh, -d / 2 - e], [w / 2 + e, h + rh, -d / 2 - e]]); k.box(w + e * 2, .25, .1, 0, h, d / 2 + e); if (!o.open) { for (const x of [-1, 1]) k.m('board', wall).poly(x > 0 ? [[w / 2, h, d / 2], [w / 2, h, -d / 2], [w / 2, h + rh, -d / 2]] : [[-w / 2, h, -d / 2], [-w / 2, h, d / 2], [-w / 2, h + rh, -d / 2]]); k.poly([[w / 2, h, -d / 2], [-w / 2, h, -d / 2], [-w / 2, h + rh, -d / 2], [w / 2, h + rh, -d / 2]]); } }
   else roof(k, w, d, h + .2, rh, .6, rf[0], rf[1]);
 }
 export function church(k) {
@@ -110,7 +110,7 @@ export function church(k) {
 function clock(k) { k.m('plain', 0x2f5fa0); const p = []; for (let i = 0; i < 12; i++) p.push([Math.cos(i * PI / 6) * .95, 14.9 + Math.sin(i * PI / 6) * .95, .2]); k.poly(p); k.m('plain', 0xf5e9c0); k.bar([0, 14.9, .24], [0, 15.6, .24], .1); k.bar([0, 14.9, .24], [.45, 14.7, .24], .12); }
 
 export function roundhouse(k, cx, cz, a0, n, step, r0 = 44, r1 = 74) {
-  const P = (r, a, y) => [cx + Math.sin(a) * r, y, cz - Math.cos(a) * r], hi = 11.5, hr = 17, ho = 9.5, rr = r0 + 10, W = ['brick', 0x9c4a2e], S = ['slate', 0x4a4a4c];
+  const P = (r, a, y) => [cx + Math.sin(a) * r, y, cz - Math.cos(a) * r], hi = 11.5, hr = 17, ho = 9.5, rr = r0 + 10, W = ['brick', 0xa14a2c], S = ['slate', 0x38342f];
   for (let i = 0; i < n; i++) {
     const a = a0 + i * step, b = a + step, m = (a + b) / 2, g = .035;
     // portal piers, lintel, dark stall
@@ -125,7 +125,8 @@ export function roundhouse(k, cx, cz, a0, n, step, r0 = 44, r1 = 74) {
   }
   for (const [a, s] of [[a0, 0], [a0 + n * step, 1]]) {
     k.m(...W); const q = [P(r0, a, 0), P(r1, a, 0), P(r1, a, ho), P(rr, a, hr - .1), P(r0, a, hi)]; k.poly(s ? q : q.slice().reverse());
-    k.push(...P((r0 + r1) / 2, a, 0), s ? PI / 2 - a : -PI / 2 - a); for (const x of [-9, -3, 3, 9]) win(k, x, 3.2, 2, 4, { frame: 0xe0d6c4 }); k.m('plain', 0xd8c9a8).text('Bw', 3.4, 1.5, 0, 9.4, .06, { bg: '#efe7d2' }); k.pop();
+    k.push(...P((r0 + r1) / 2, a, 0), s ? PI / 2 - a : -PI / 2 - a); for (const [x, y, w, h] of [[-9.4, 2.4, 2.2, 5], [-3, 2.4, 2.2, 5], [1.4, 2.4, 2.2, 5], [8.6, 2.4, 2.2, 5], [-1.9, 10, 1.4, 3.4], [.7, 10, 1.4, 3.4]]) archWin(k, x, y, w, h, { stone: 0x7a3420, frame: 0x55524c, grid: 1 }); k.text('Bw', 2.6, 1.1, -.6, 8.5, .06, { bg: '#efe7d2' });
+    for (const u of [-1, 1]) for (let i = 0; i < 22; i++) { const t = (i + .5) / 22, mid = (rr - (r0 + r1) / 2) * (s ? 1 : -1), e = u * (r1 - r0) / 2, edge = (u > 0) === !!s ? ho : hi, x = e + (mid - e) * t, y = edge + (hr - edge) * t; k.m(...W).box(.34, .7, .3, x, y - 1.15, .12); } k.pop();
   }
 }
 export function lattice(k, x, y, z, h, col = 0x33513f, w = .7) { k.push(x, y, z); k.m('plain', col); for (const a of [-1, 1]) for (const b of [-1, 1]) k.bar([a * w / 2, 0, b * w / 2], [a * w * .16, h, b * w * .16], .09); const n = Math.round(h / 1.5); for (let i = 0; i < n; i++) { const t = i / n, u = (i + 1) / n, p = w / 2 * (1 - t * .68), q = w / 2 * (1 - u * .68); k.bar([-p, t * h, p], [q, u * h, q], .06); k.bar([p, t * h, -p], [-q, u * h, -q], .06); k.bar([p, t * h, p], [q, u * h, -q], .06); k.bar([-p, t * h, -p], [-q, u * h, q], .06); } k.pop(); }

@@ -65,7 +65,7 @@ export const road = (type, w, pts, bit = 2) => PAINT.push({ type, w, pts, bit })
 export const area = (type, pts, bit = 2) => FILLS.push({ type, pts, bit });
 const TYPE = { gravel: '#ff0000', lane: '#a00000', asphalt: '#00ff00', cobble: '#008000', walk: '#008080', soil: '#0000ff', crop: '#000080', water: '#ff00ff', dark: '#ffff00', meadow: '#00ffff', grass: '#000000' };
 const SPL = { ff0000: 0, a00000: 0, '00ffff': undefined, '00ff00': 1, ffff00: 1, '008000': 2, '008080': 2, '0000ff': 3, '000080': 3, ff00ff: 3 };
-const RGB = { ff0000: [186, 172, 149], a00000: [174, 158, 130], '00ff00': [146, 149, 154], '008080': [168, 162, 148], '008000': [122, 118, 116], '0000ff': [118, 70, 44], '000080': [104, 78, 42], ff00ff: [92, 62, 44], ffff00: [66, 60, 55], '00ffff': [140, 150, 74] };
+const RGB = { ff0000: [160, 145, 124], a00000: [160, 144, 118], '00ff00': [146, 149, 154], '008080': [168, 162, 148], '008000': [122, 118, 116], '0000ff': [118, 70, 44], '000080': [104, 78, 42], ff00ff: [92, 62, 44], ffff00: [66, 60, 55], '00ffff': [140, 150, 74] };
 
 let cls, MW, MH;
 export function paintClasses() {
@@ -91,6 +91,7 @@ export function buildTerrain(paths, hq) {
     // foam-and-static-grass greens: olive, straw and fresh patches
     const t = smooth(.3, .7, n1), q = smooth(.35, .68, n2);
     r = lerp(lerp(112, 150, t), lerp(136, 172, t), q); gg = lerp(lerp(114, 140, t), lerp(126, 152, t), q); b = lerp(lerp(62, 76, t), lerp(76, 104, t), q);
+    r *= .86; gg *= .88; b *= .82;
     if (n3 > .6) { const a = (n3 - .6) * 2; r = lerp(r, 82, a); gg = lerp(gg, 90, a); b = lerp(b, 46, a); }
     const bare = smooth(.8, 2.2, sl + (n2 - .5) * .9); if (bare > 0) { r = lerp(r, 158, bare * .7); gg = lerp(gg, 142, bare * .7); b = lerp(b, 112, bare * .7); }
     if (v > 90) {

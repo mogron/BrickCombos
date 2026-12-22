@@ -54,19 +54,21 @@ function rockGeo(seed) { // a weathered limestone face: bulging slab cut into le
 }
 
 export const PAL = {
-  leaf: [0x6b703c, 0x767a40, 0x5c6638, 0x807d46, 0x545f38, 0x6c6c3c], olive: [0x857b48, 0x8f8049, 0x747040], yellow: [0xb3a24a, 0xc2a83e, 0x9c9446], chestnut: [0x747a38, 0x7c7e3c],
-  autumn: [0x97773f, 0x8a663c, 0xa38649], pine: [0x4c6048, 0x42584a, 0x566a4c, 0x445848], vine: [0x6f8a34, 0x7c933a, 0x5f7a2e], ivy: [0x5f7230, 0x73803a, 0x8a8a40],
+  leaf: [0x6b703c, 0x767a40, 0x55663a, 0x807d46, 0x4e5632, 0x6c6c3c, 0x474f30], olive: [0x857b48, 0x8f8049, 0x747040], yellow: [0xb3a24a, 0xc2a83e, 0x9c9446], chestnut: [0x686c2a, 0x70702e],
+  autumn: [0x97773f, 0x8a663c, 0xa38649], pine: [0x4c5a3c, 0x44523a, 0x566040, 0x46523c], vine: [0x6f8a34, 0x7c933a, 0x5f7a2e], ivy: [0x5f7230, 0x73803a, 0x8a8a40],
 };
 const items = { tree: [], tree2: [], tree3: [], bush2: [], big: [], bush: [], tall: [], fir: [], fir2: [], tuft: [], rock: [], rock2: [], trunk: [] };
 const R = rng(31), pick = a => a[(R() * a.length) | 0];
 const put = (kind, x, y, z, sx, sy, col, ry = R() * 6.283) => items[kind].push([x, y, z, sx, sy, col, ry]);
-const tone = (hex, v = .3) => new THREE.Color(hex).multiplyScalar((1 - v / 2 + R() * v) * 1.9);
+const tone = (hex, v = .3) => new THREE.Color(hex).multiplyScalar((1 - v / 2 + R() * v) * 1.5);
 
 export function tree(x, z, h = 11, pal = 'leaf', w = 1, y = height(x, z)) {
   const kind = h > 13 ? 'big' : w < .8 ? 'tall' : ['tree', 'tree2', 'tree3'][(R() * 3) | 0]; put(kind, x, y, z, h * w, h, tone(pick(PAL[pal]))); put('trunk', x, y - .5, z, h * .035 * w, h * .55, new THREE.Color(0x5a4632));
 }
 export function fir(x, z, h = 10, y = height(x, z)) { put(R() < .5 ? 'fir' : 'fir2', x, y, z, h * (.95 + R() * .3), h, tone(pick(PAL.pine), .4)); put('trunk', x, y - .5, z, h * .022, h * .7, new THREE.Color(0x54402e)); }
-export function pine(x, z, h = 14, y = height(x, z)) { put('fir2', x, y + h * .3, z, h * .8, h * .72, tone(0x4f6a40)); put('trunk', x, y - .5, z, h * .022, h * .8, new THREE.Color(0x7a5236)); }
+export function pine(x, z, h = 12, y = height(x, z)) { // shaggy dark columnar trees of the skyline
+  put('tall', x, y + h * .02, z, h * (.62 + R() * .2), h, tone(pick(PAL.pine), .4)); put('trunk', x, y - .5, z, h * .025, h * .6, new THREE.Color(0x4a3828));
+}
 export function vine(x, z, h, pal, y) { put(R() < .5 ? 'bush' : 'bush2', x, y + h * .22, z, 1.25, h * .8, tone(pick(PAL[pal]), .4)); }
 export function bush(x, z, s = 3, pal = 'leaf', y = height(x, z)) { put(R() < .5 ? 'bush' : 'bush2', x, y - s * .12, z, s, s * (.7 + R() * .3), tone(pick(PAL[pal]))); }
 export function rock(x, z, w = 9, h = 5, ry = 0, y = height(x, z)) { put(R() < .5 ? 'rock' : 'rock2', x, y - h * .22, z, w / 2, h * 1.15, tone(0xc9c0ab, .2), ry + (R() - .5) * .3); }

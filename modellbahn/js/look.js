@@ -45,7 +45,7 @@ export function patch(m) {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAO, vOb;').replace('#include <project_vertex>', VERT + '\n#include <project_vertex>');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vAO; varying vec3 vOb; uniform sampler2D hTex, dirt; uniform float hm, aoK, pool;')
       .replace('#include <aomap_fragment>', FRAG).replace('#include <color_fragment>', `#include <color_fragment>
-${m.userData.clean ? '' : `{ float s1 = texture2D(dirt, vOb.xy * .037 + vOb.z * .023).r, s2 = texture2D(dirt, vOb.zy * .19 + vOb.x * .11).r; diffuseColor.rgb *= .74 + .3 * s1 + .22 * s2; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.34, .29, .23), .16 * smoothstep(.45, .75, s2)); }`}`).replace('#include <dithering_fragment>', '#include <dithering_fragment>\nif (hm > .5) gl_FragColor = vec4(vAO.y, vAO.y, vAO.y, 1.);');
+${m.userData.clean ? '' : `{ float s1 = texture2D(dirt, vOb.xy * .037 + vOb.z * .023).r, s2 = texture2D(dirt, vOb.zy * .19 + vOb.x * .11).r; diffuseColor.rgb *= .74 + .3 * s1 + .22 * s2; diffuseColor.rgb = mix(diffuseColor.rgb, min(vec3(.34, .29, .23), diffuseColor.rgb * 1.7 + .012), .3 * smoothstep(.45, .75, s2)); }`}`).replace('#include <dithering_fragment>', '#include <dithering_fragment>\nif (hm > .5) gl_FragColor = vec4(vAO.y, vAO.y, vAO.y, 1.);');
   };
   m.customProgramCacheKey = () => key + '|look' + (m.userData.clean ? 'c' : ''); m.needsUpdate = true; return m;
 }
