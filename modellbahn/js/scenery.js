@@ -68,7 +68,7 @@ export function buildScenery(k, P, dyn) {
     road('soil', 3.4, [[x0, z - 1.9], [x1, z - 1.9]], 2); for (const o of r > 3 && c < 2 ? [.8, 2.2] : [1.5]) along([[x0 + .7, z - o], [x1 - .7, z - o]], 1.05, .1, (x, q, t) => { const y = height(x, q), h = 1.5 + t() * .5; vine(x, q, h, r > 3 && c < 2 ? 'olive' : 'vine', y); k.m('plain', 0x4a3626).box(.09, h + .3, .09, x, y - .1, q); }); k.m('plain', 0x6a6258).bar([x0 + .4, height(x0 + .4, z - 1.5) + 1.2, z - 1.5], [x1 - .4, height(x1 - .4, z - 1.5) + 1.2, z - 1.5], .03);
   }
   for (const x of [46.8, 65.2]) for (let i = 0; i < 26; i++) { const z = -209 - i * .95; k.m('stone', 0xd9cfb6).box(1, .35, .9, x, height(x, z) - .1, z); }
-  men([[52, -211, 0], [40, -216, 1], [70, -221, 2]]); at(74, -205.5, .1, () => { V.cart(k, ['plain', 0x8a5a30]); B.animal(k, 5.6, 0, 0, PI / 2, 0x6a4024, 1); }, 0, 0);
+  men([[52, -211, 0], [40, -216, 1], [70, -221, 2]]); at(74, -205.5, .1, () => { V.cart(k, ['plain', 0x8a5a30]); B.animal(k, 5.6, 0, 0, PI / 2, 0x6a4024, 1, { horse: 1 }); }, 0, 0);
   // siding, ramp, pens
   parkRow(k, P.V3, 44, [V.wagon('box', { col: 0x7a3a2c, L: 10.5 }), V.wagon('box', { col: 0x4c2822, L: 10.5 }), V.wagon('box', { col: 0x7a3a2c, L: 10.5 })]);
   at(24, -168.6, .1, () => { k.m('plank', 0x8a6a48).box(7, 1.6, 2.6, 0, 0, 0); k.m('stone', CREAM).box(7.2, 1.2, 2.8, 0, 0, 0); }, 7, 3); fence(k, [[10, -166], [18, -166.5], [18, -158], [10, -157.5], [10, -166]], height, { col: 0x7a5c3c, h: 1.3 }); fence(k, [[29, -165.5], [38, -166], [38.5, -157], [29.5, -157], [29, -165.5]], height, { col: 0x7a5c3c, h: 1.3 });
@@ -107,9 +107,9 @@ export function buildScenery(k, P, dyn) {
   }, 24, 15);
   tree(131, -134, 21, 'chestnut', 1.05); tree(133, -93, 21, 'chestnut', 1.05);
   // platforms
-  k.m('gravel', 0xc9b996).box(3.2, .55, 84, 146, 0, -96); k.box(5.2, .5, 128, 156.8, 0, -14); k.m('ashlar', 0xb8ad98).box(.3, .62, 84, 147.6, 0, -96).box(.3, .57, 128, 154.3, 0, -14).box(.3, .57, 128, 159.3, 0, -14);
-  for (let i = 0; i < 6; i++) B.lamp(k, 156.8, .5, -70 + i * 23, 6.5); for (let i = 0; i < 3; i++) B.lamp(k, 145.4, .5, -128 + i * 32, 6.5);
-  men([[146, -112, 0], [145.6, -108, 1], [146.4, -105, 2], [145.4, -98, 3], [156, -104, 0], [157, -60, 1], [157.4, -57, 3], [156.4, -20, 2], [146, -88, 4], [156.8, 10, 1]], .55); k.m('plank', 0x6b4a30).box(.8, .5, 2.4, 157, .5, -40).box(.8, .5, 2.4, 157, .5, 5).box(1.2, .7, 2, 145.6, .5, -82);
+  k.m('gravel', 0xc9b996).box(3.2, .55, 84, 146, 0, -96); k.box(5.2, .5, 86, 156.8, 0, -3); k.m('ashlar', 0xb8ad98).box(.3, .62, 84, 147.6, 0, -96).box(.3, .57, 86, 154.3, 0, -3).box(.3, .57, 86, 159.3, 0, -3).box(5.3, .57, .3, 156.8, 0, -46).box(5.3, .57, .3, 156.8, 0, 40);
+  for (let i = 0; i < 6; i++) B.lamp(k, 156.8, .5, -42 + i * 16, 6.5); for (let i = 0; i < 3; i++) B.lamp(k, 145.4, .5, -128 + i * 32, 6.5);
+  men([[146, -112, 0], [145.6, -108, 1], [146.4, -105, 2], [145.4, -98, 3], [146.2, -76, 0], [157, -36, 1], [157.4, -33, 3], [156.4, -20, 2], [146, -88, 4], [156.8, 10, 1]], .55); k.m('plank', 0x6b4a30).box(.8, .5, 2.4, 157, .5, -40).box(.8, .5, 2.4, 157, .5, 5).box(1.2, .7, 2, 145.6, .5, -82);
   for (const [x, z, w] of [[136.5, -83, 6.4], [137, -74.5, 5.6]]) at(x, z, -PI / 2, () => { k.m('stone', 0xb3a78e).box(w + .2, 1, 5.2, 0, -.2, 0); k.push(0, .7, 0); shed(k, w, 5, 3.1, 1, 0xa8946e, ['slate', 0x5f6062], { doors: [-w / 4], win: [w / 4], mono: 1 }); k.pop(); }, w, 5);
   at(136, -65, -PI / 2, () => shed(k, 9.4, 3.8, 2.8, .7, 0x3c3832, ['slate', 0x4e4c4a], { open: 1, back: 1, mono: 1, posts: 4 }), 9.4, 4); for (let i = 0; i < 6; i++) { const z = -68.6 + i * 1.4; k.m('plain', [0x20304a, 0x6a2020, 0x2a4a30][i % 3]); for (const q of [-.55, .55]) k.box(.08, .75, .75, 135 + q, .15, z); k.bar([134.4, .7, z], [135.6, .75, z], .07); }
   at(137, -31, -PI / 2, () => { shed(k, 5.2, 4.4, 2.9, .9, 0xb8a47c, ['slate', 0x7a7a76], { win: [-1.2], doors: [1.2], mono: 1 }); k.text('Eis', .9, 1.2, -2.2, 1, 2.32, { bg: '#c8382c', fg: '#fff' }); }, 5, 4.4);
@@ -141,7 +141,7 @@ export function buildScenery(k, P, dyn) {
   parkRow(k, P.T5, 26, [V.wagon('silo', { L: 11 }), V.wagon('silo', { L: 11 })]);
   parkRow(k, P.T4b, 86, [1, 2, 3, 4].map(() => V.wagon('open', { col: 0x5f3a28, L: 11.2, load: 'beet' })).concat(V.LOCO.br89())); parkRow(k, P.T4b, 146, [V.wagon('box', { col: 0x4c2822, L: 10.5 }), V.LOCO.br86()]);
   veh(189, -112, PI / 2, V.car, 0xa82a20); veh(192, -122, 1.4, V.truck, { L: 9, col: 0x355a86, flat: 1, box: 0x7a5a3a, load: ['gravel', 0xb09a70] });
-  at(192, -96, PI / 2, () => { V.cart(k); B.animal(k, 5, 0, .5, PI / 2, 0x6a4024, 1.05); B.animal(k, 5, 0, -.5, PI / 2, 0x3a2a20, 1.05); }, 8, 3); at(190, -70, -PI / 2, () => { V.cart(k, ['plank', 0xc79b62]); B.animal(k, 5, 0, 0, PI / 2, 0xc9b79a, 1.05); }, 8, 3);
+  at(192, -96, PI / 2, () => { V.cart(k); B.animal(k, 4.2, 0, .5, PI / 2, 0x6a4024, 1.05, { horse: 1 }); B.animal(k, 4.2, 0, -.5, PI / 2, 0x3a2a20, 1.05, { horse: 1 }); }, 8, 3); at(190, -70, -PI / 2, () => { V.cart(k, ['plank', 0xc79b62]); for (const q of [-.5, .5]) B.animal(k, 4.2, 0, q, PI / 2, 0xd2ccbe, 1.05, { horse: 1, mane: 0xb8b2a6 }); }, 8, 3);
   // silver tanks, gantry, Birkel lorries
   for (const z of [-26, -20.5]) at(187.4, z, 0, () => { k.m('plain', 0x6a6e70); for (const a of [-1, 1]) for (const b of [-1, 1]) k.bar([a * 1.5, 0, b * 1.5], [a * 1.4, 4.2, b * 1.4], .22); k.m('chrome', 0xb9bfc2).lathe([[.3, 2.6], [2, 4.6], [2, 9.6], [1.4, 10.6], [0, 11]], 16); k.m('plain', 0x777b7d).bar([2.05, 0, 0], [2.05, 10, 0], .3, .08); }, 5, 5);
   at(188, 22, 0, () => { k.m('plain', 0x7d7f78); for (const x of [-6.4, 5]) for (const z of [-5, 5]) k.bar([x, 0, z], [x, 8.6, z * .8], .4); for (const x of [-6.4, 5]) k.box(.5, .6, 10, x, 8.4, 0); k.box(13, .9, 1.4, -.7, 9, 0); k.m('slate', 0x8a8a84).box(13.6, .3, 5, -.7, 10, 0); k.m('plain', 0x4a4a46).bar([-3, 9, 0], [-3, 5, 0], .1).box(1.4, .4, 2.4, -3, 4.8, 0); }, 2, 2);

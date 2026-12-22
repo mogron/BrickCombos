@@ -211,6 +211,15 @@ export class Kit {
     return this;
   }
   cyl(r0, r1, h, x = 0, y = 0, z = 0, n = 10) { return this.lathe([[r0, 0], [r1, h], [0, h]], n, x, y, z); }
+  // Painted look for small models: const s = k.snap(); …; k.wash(s) darkens folds and undersides, dusts what is near the ground.
+  snap() { const o = {}; for (const n in this.b) o[n] = this.b[n].p.length; return o; }
+  wash(s, { amt = .3, dust = .25, dy = .6, scale = 5 } = {}) {
+    const y0 = this.M.elements[13];
+    for (const n of ['plain', 'gloss', 'plank', 'board']) { const b = this.b[n]; if (!b) continue; for (let i = s[n] || 0; i < b.p.length; i += 3) {
+      const x = b.p[i], y = b.p[i + 1], z = b.p[i + 2], v = Math.sin(x * scale + 1.7 * Math.sin(z * scale * .8 + y * 3)) * Math.sin(y * scale * 1.3 + z * scale), f = 1 + amt * (b.n[i + 1] * .75 - .12 + v * .3), d = dust * Math.max(0, 1 - (y - y0) / dy);
+      b.c[i] = b.c[i] * f * (1 - d) + .30 * d; b.c[i + 1] = b.c[i + 1] * f * (1 - d) + .235 * d; b.c[i + 2] = b.c[i + 2] * f * (1 - d) + .16 * d; } }
+    return this;
+  }
   // Horizontal cylinder along local x, centred.
   hcyl(r, L, x = 0, y = 0, z = 0, n = 12, r1 = r) {
     this.st.push(this.M.clone()); T.makeRotationZ(-Math.PI / 2); T.setPosition(x - L / 2, y, z); this.M.multiply(T);

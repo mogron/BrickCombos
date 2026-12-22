@@ -33,8 +33,8 @@ function conifer(seed, tiers, base) { // whorls of drooping needle branches, eac
   for (let i = 0; i < tiers; i++) {
     const t = i / (tiers - 1), y = lerp(base, .95, Math.pow(t, .92)), w = lerp(.27, .05, Math.pow(t, .95)), m = t > .8 ? 6 : t > .5 ? 8 : 11, o = i * 2.4;
     for (let k = 0; k < m; k++) {
-      const a = o + (k + (r() - .5) * .5) / m * 6.283, c = Math.cos(a), s = Math.sin(a), L = w * (.78 + r() * .4), hw = L * .36 + .012, tw = (r() - .5) * .5;
-      const P = (f, dy, q) => V(c * L * f - s * hw * q, y + dy * L + tw * hw * q, s * L * f + c * hw * q), n = V(c * .6, 1, s * .6).normalize(), sh = .62 + .3 * t + r() * .3;
+      const a = o + (k + (r() - .5) * .5) / m * 6.283, c = Math.cos(a), s = Math.sin(a), L = w * (.58 + r() * .72), hw = L * (.3 + r() * .16) + .012, tw = (r() - .5) * .5;
+      const yj = (r() - .5) * .05 * (1 - t), P = (f, dy, q) => V(c * L * f - s * hw * q, y + yj + dy * L + tw * hw * q, s * L * f + c * hw * q), n = V(c * .6, 1, s * .6).normalize(), sh = .62 + .3 * t + r() * .3;
       g.quad(P(0, .2, 1), P(0, .2, -1), P(.55, -.2, -1), P(.55, -.2, 1), n, sh, [0, 0, 1, .55]); g.quad(P(.55, -.2, 1), P(.55, -.2, -1), P(1.03, -.36, -1), P(1.03, -.36, 1), n, sh * 1.5, [0, .55, 1, 1]);
     }
   }
@@ -66,7 +66,7 @@ const tone = (hex, v = .3) => new THREE.Color(hex).multiplyScalar((1 - v / 2 + R
 export function tree(x, z, h = 11, pal = 'leaf', w = 1, y = height(x, z)) { skip = nearTrack(x, z, h * w * .36, y + h * .18, y + h) || nearTrack(x, z, .5, y, y + h);
   const kind = h > 13 ? 'big' : w < .8 ? 'tall' : ['tree', 'tree2', 'tree3'][(R() * 3) | 0]; put(kind, x, y, z, h * w, h, tone(pick(PAL[pal]))); put('trunk', x, y - .5, z, h * .035 * w, h * .55, new THREE.Color(0x5a4632));
 }
-export function fir(x, z, h = 10, y = height(x, z)) { skip = nearTrack(x, z, h * .24, y, y + h); put(R() < .5 ? 'fir' : 'fir2', x, y, z, h * (.95 + R() * .3), h, tone(pick(PAL.pine), .4)); put('trunk', x, y - .5, z, h * .022, h * .7, new THREE.Color(0x54402e)); }
+export function fir(x, z, h = 10, y = height(x, z)) { skip = nearTrack(x, z, h * .32, y, y + h); put(R() < .5 ? 'fir' : 'fir2', x, y, z, h * (.95 + R() * .3), h, tone(pick(PAL.pine), .4)); put('trunk', x, y - .5, z, h * .022, h * .7, new THREE.Color(0x54402e)); }
 export function pine(x, z, h = 12, y = height(x, z)) { skip = nearTrack(x, z, h * .24, y, y + h); // shaggy dark columnar trees of the skyline
   put('tall', x, y + h * .02, z, h * (.62 + R() * .2), h, tone(pick(PAL.pine), .4)); put('trunk', x, y - .5, z, h * .025, h * .6, new THREE.Color(0x4a3828));
 }
