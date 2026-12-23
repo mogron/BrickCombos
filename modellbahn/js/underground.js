@@ -54,6 +54,7 @@ export function buildUnderground(P) {
     }
     // front edge of the floor at both ends, where the next bore lies a little lower or higher
     for (const s of [t.s0, t.s1]) { const v = t.hw + (STY[t.style][2] > .05 ? 1.7 : 0), a = p.off(s, -v, fy - .01), b = p.off(s, v, fy - .01), dn = q => [q[0], q[1] - .7, q[2]]; if ([a, b].some(q => swallow(t.id, ...q) || inGrotto(...q))) continue; k.m('gravel', 0x5a5146).poly([a, b, dn(b), dn(a)], null, true); }
+    if (OPEN) for (const [m, s, e] of [[t.m0, t.s0, 1], [t.m1, t.s1, -1]]) if (m && !t.flat && p.bare) for (const sd of [-1, 1]) { const c = [p.off(s - e * .5, sd * 1.5, fy + .06), p.off(s - e * .5, sd * (t.hw + .3), fy + .06), p.off(s + e * .9, sd * (t.hw + .3), fy + .06), p.off(s + e * .9, sd * 1.5, fy + .06)]; if (c.some(q => swallow(t.id, ...q) || inGrotto(...q))) continue; k.m('ashlar', 0x9a8f7a).poly(c, null, true); for (const i of [0, 3]) { const a = c[i], b = c[i === 0 ? 1 : 0]; k.poly([a, b, [b[0], b[1] - .9, b[2]], [a[0], a[1] - .9, a[2]]], null, true); } } // stone sill across the mouth
     // ribs, lamps, cables, refuges
     const free = (s, a, h) => { const q = p.off(s, a, h); return !inBore(q[0], q[1], q[2], ti, .1) && !swallow(t.id, ...q); };
     const on = (s, fn) => { const q = p.at(s), d = p.dir(s); k.push(q[0], q[1], q[2], Math.atan2(d[0], d[1])); fn(); k.pop(); }; // local z = travel, +x = left of it

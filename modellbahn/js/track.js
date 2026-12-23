@@ -38,9 +38,23 @@ export function sweep(k, path, s0, s1, sec, step = 2, upFn = null) {
 
 export function buildTrack(paths, onBridge) {
   const k = new Kit(3), sl = [], r = rng(9), M = new THREE.Matrix4(), col = new THREE.Color(); let id = 0;
+  const tint = p => p.dark ? 0x7d6f66 : /^(S|B\d)/.test(p.id) ? 0x5c524a : 0xa8947c;
+  // Where a track leaves another one its ballast takes on the other's colour, or narrows to nothing if that one has none.
+  const blend = (p, b, o) => {
+    for (const s of [0, p.len]) {
+      const [x, , z] = p.at(s); let host = null, at = 0;
+      for (const q of Object.values(paths)) { if (q === p) continue; const n = q.nearest(x, z); if (n.d < .7 && Math.abs(q.at(n.s)[1] - p.at(s)[1]) < 1) { host = q; at = n.s; if (at > 2 && at < q.len - 2) break; } }
+      if (!host) continue; const mid = at > 2 && at < host.len - 2, own = k.m('ballast', tint(p)).c.clone(), c = k.m('ballast', tint(host)).c.clone(); if (!mid) c.lerp(own, .5);
+      for (let i = o; i < b.p.length / 3; i++) {
+        const px = b.p[i * 3], pz = b.p[i * 3 + 2]; if (Math.hypot(px - x, pz - z) > 26) continue; const n = p.nearest(px, pz), u = Math.abs(n.s - s);
+        if (host.bare) { if (!mid || u > 14) continue; const m = p.at(n.s), w = Math.hypot(px - m[0], pz - m[2]); if (w < 1.3) continue; const f = (1.2 + (w - 1.2) * Math.min(1, u / 14)) / w; b.p[i * 3] = m[0] + (px - m[0]) * f; b.p[i * 3 + 2] = m[2] + (pz - m[2]) * f; }
+        else if (u < 20) { const t = u / 20, f = t * t * (3 - 2 * t); b.c[i * 3] = c.r + (own.r - c.r) * f; b.c[i * 3 + 1] = c.g + (own.g - c.g) * f; b.c[i * 3 + 2] = c.b + (own.b - c.b) * f; }
+      }
+    }
+  };
   for (const p of Object.values(paths)) {
     const e = (id++ % 9) * .004, L = p.len;
-    if (!p.bare) { k.m('ballast', p.dark ? 0x7d6f66 : /^(S|B\d)/.test(p.id) ? 0x5c524a : 0xa8947c); sweep(k, p, 0, L, [[-3, .02 + e], [-1.95, .385 + e], [-1.1, .4 + e], [1.1, .4 + e], [1.95, .385 + e], [3, .02 + e]], 2); }
+    if (!p.bare) { k.m('ballast', tint(p)); const b0 = k.buf(), o0 = b0.p.length / 3; sweep(k, p, 0, L, [[-3, .02 + e], [-1.95, .385 + e], [-1.1, .4 + e], [1.1, .4 + e], [1.95, .385 + e], [3, .02 + e]], 2); blend(p, b0, o0); }
     k.m('plain', p.bare ? 0xa8875a : 0x8a5130);
     for (const c of [-.86, .86]) {
       const w = .065; sweep(k, p, 0, L, [[c - w * 1.7, .44], [c - w, .52], [c - w, .7]], 2); sweep(k, p, 0, L, [[c + w, .7], [c + w, .52], [c + w * 1.7, .44]], 2);

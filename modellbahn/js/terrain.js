@@ -6,6 +6,11 @@ import { HILL_ROAD, VILLAGE_ROAD, FILL, POLY, DPOLY, GUIDES, offGround, tunnels,
 
 const X0 = -216, Z0 = -256, X1 = 237, Z1 = 256, G = 1.5, NX = Math.round((X1 - X0) / G) + 1, NZ = Math.round((Z1 - Z0) / G) + 1;
 const H = new Float32Array(NX * NZ);
+// Vineyard terraces: wall r at x (they swing with the slope in the open country), the steps between the plots, and the terrace a point lies on.
+const SWING = [.35, .9, 1.35, 1.5, 1.2, .6, .2];
+export const vineZ = (x, r) => -209.2 - r * 3.95 + (OPEN ? SWING[r] * Math.sin(x / 12.5 + .7) + (r && r < 6 ? .42 * Math.sin(x / 5.3 + r * 2.3) : -.4) : 0);
+export const vineX = (c, r) => 29 + c * 18.4 + (OPEN ? c === 0 ? [1.6, 0, .4, 2.2, 3.4, 5][r] : c === 3 ? [-3.4, -.6, 0, -1.6, -2.6, -2][r] : c === 1 ? 1.5 * Math.sin(r * .9 + .4) : 1.7 * Math.sin(r * .75 + 2.6) : 0);
+const vineU = (x, z) => { if (z > vineZ(x, 0)) return (vineZ(x, 0) - z) / 3.95; for (let r = 0; r < 6; r++) { const a = vineZ(x, r), b = vineZ(x, r + 1); if (z > b) return r + (a - z) / (a - b); } return 6 + (vineZ(x, 6) - z) / 3.95; };
 export const inside = (poly, x, z) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [a, b] = poly[i], [e, f] = poly[j]; if ((b > z) !== (f > z) && x < (e - a) * (z - b) / (f - b) + a) c = !c; } return c; };
 const segNear = (px, pz, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz || 1, t = clamp(((px - a[0]) * dx + (pz - a[1]) * dz) / l, 0, 1), x = a[0] + dx * t, z = a[1] + dz * t; return [Math.hypot(px - x, pz - z), t, x, z]; };
 
@@ -59,7 +64,7 @@ export function computeHeights(paths) {
     H[j * NX + i] = h + ((noise(x * .9 + 9, z * .9) - .5) * 5 + (noise(x * 3, z * 3 + 60) - .5) * 1.6) * k;
   }
  // Vineyard: six gently sloping terraces behind low walls, and the bare plot at the top right.
-  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const x = X0 + i * G, z = Z0 + j * G; if (x < 25 || x > 88 || z > -207 || z < -236) continue; const u = (-210 - z) / 3.95, r = Math.max(0, Math.min(6, Math.floor(u) + 1)), w = clamp(Math.min(x - 25, 88 - x) / 3.5, 0, 1); H[j * NX + i] = lerp(H[j * NX + i], x > 65.6 && u > 4 ? lerp(28.7, 33.6, clamp((u - 4) / 2, 0, 1)) : 14.4 + r * 3.2 - (r && r < 6 ? 1.75 * (1 - Math.min(1, (u - Math.floor(u)) * 1.15)) : 0), w); }
+  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const x = X0 + i * G, z = Z0 + j * G; if (x < 25 || x > 88 || z > -207 || z < -236) continue; const u = vineU(x, z + .8), r = Math.max(0, Math.min(6, Math.floor(u) + 1)), w = clamp(Math.min(x - 25, 88 - x) / 3.5, 0, 1); H[j * NX + i] = lerp(H[j * NX + i], x > (OPEN ? vineX(2, 5) - .3 : 65.6) && u > 4 ? lerp(28.7, 33.6, clamp((u - 4) / 2, 0, 1)) : 14.4 + r * 3.2 - (r && (OPEN ? u < 6 : r < 6) ? 1.75 * (1 - Math.min(1, (u - Math.floor(u)) * 1.15)) : 0), w); }
   // Round off the steep banks so that the sheet does not break into spikes.
   for (let pass = 0; pass < 3; pass++) { const O = H.slice(); for (let j = 1; j < NZ - 1; j++) for (let i = 1; i < NX - 1; i++) { const q = j * NX + i, x = X0 + i * G, z = Z0 + j * G; if ((x < -80 && z < 199) || (x > 25 && x < 88 && z < -205 && z > -236) || occupied(x, z, 1)) continue; const g = Math.max(Math.abs(O[q + 1] - O[q - 1]), Math.abs(O[q + NX] - O[q - NX])) / (2 * G); if (g > .7) H[q] = lerp(O[q], (O[q + 1] + O[q - 1] + O[q + NX] + O[q - NX] + O[q + NX + 1] + O[q - NX - 1] + O[q + NX - 1] + O[q - NX + 1]) / 8, Math.min(1, g - .4)); } }
   // Enough hill over every bore, and none of it hanging into the clear space in front of a portal.
@@ -219,6 +224,7 @@ export function buildTerrain(paths, hq) {
   if (OPEN) { // gravel bed under the seam to the open country, and piers where the big wall turns
     k.m('gravel', 0x8a7f6c); for (const [a, b] of [[[-218, -258], [-72, -252]], [[-218, -258], [-212, 258]], [[-218, 252], [-186, 258]]]) k.poly([[a[0], -.44, b[1]], [b[0], -.44, b[1]], [b[0], -.44, a[1]], [a[0], -.44, a[1]]]);
     for (let i = 1; i < 8; i++) { const [a, b] = [DPOLY[i], DPOLY[i + 1]], n = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / n * 3, uz = (b[1] - a[1]) / n * 3; k.poly([[a[0] - ux - uz, -.44, a[1] - uz + ux], [b[0] + ux - uz, -.44, b[1] + uz + ux], [b[0] + ux + uz, -.44, b[1] + uz - ux], [a[0] - ux + uz, -.44, a[1] - uz - ux]], null, true); }
+    k.m('stone', 0xa99d86).box(2.6, hs[5] + 6.7, 2.6, -78.5, -6, -172); k.m('ashlar', 0xc8bca2).box(3, .5, 3, -78.5, hs[5] + .7, -172); // corner pier of the divider
     for (const [x, z, y0, w, d] of [[-192.3, 208, 11.6, 3.6, 3.6], [-190.8, 254.6, -6, 6.6, 6.4]]) { const t = height(Math.max(x, -191), clamp(z, 209, 254)) + .7; k.m('stone', 0xa99d86).box(w, t - y0, d, x, y0, z); k.m('ashlar', 0xc8bca2).box(w + .4, .5, d + .4, x, t, z); } }
   if (OPEN && outer) { // a dark strip behind the seam to the open country closes every pinhole in it
     k.m('plain', 0x66702f); const y = (x, z) => Math.max(height(x, z), outer(x, z)) - .06, seam = (a, b, n) => { const b0 = k.buf().n.length; for (let i = 0; i < n; i++) { const p = [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n], q = [a[0] + (b[0] - a[0]) * (i + 1) / n, a[1] + (b[1] - a[1]) * (i + 1) / n], u = y(...p), v = y(...q); k.poly([[p[0], u - 6, p[1]], [q[0], v - 6, q[1]], [q[0], v, q[1]], [p[0], u, p[1]]], null, true); } const B = k.buf().n; for (let i = b0; i < B.length; i += 3) { B[i] = B[i + 2] = 0; B[i + 1] = 1; } /* lit like the turf beside it */ };
