@@ -94,6 +94,10 @@ export function paintClasses() {
   for (let j = 0; j < OH; j++) for (let i = 0; i < OW; i++) { const k = (clamp(i * sx | 0, 0, MW - 1) + clamp(j * sz | 0, 0, MH - 1) * MW) * 4, v = cls[k] + cls[k + 1] + cls[k + 2]; if (v > 90) { const sf = cls[k + 1] > 120 && cls[k + 2] > 120 || cls[k + 2] > 90 && cls[k] < 60; occ[i + j * OW] |= sf ? 16 : cls[k] > 120 && cls[k + 2] > 120 ? 8 : 2; } }
 
 }
+// Ground textures are laid on from above and from the sides, so that steep banks do not smear.
+export const TRI = `
+vec3 triW(vec3 n){ vec3 a = pow(abs(n), vec3(5.)); a.y *= 1.6; return a / (a.x + a.y + a.z); }
+vec3 tri(sampler2D t, vec3 p, vec3 a, float k){ return texture2D(t, p.xz * k).rgb * a.y + texture2D(t, p.zy * k + .37).rgb * a.x + texture2D(t, p.xy * k + .71).rgb * a.z; }`;
 let outer = null; export const setOuter = f => (outer = f);
 export function buildTerrain(paths, hq) {
   const SL = new Float32Array(NX * NZ); for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) SL[j * NX + i] = slope(X0 + i * G, Z0 + j * G);
@@ -135,13 +139,13 @@ export function buildTerrain(paths, hq) {
     mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, uni, { fh: { value: h } });
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 wp, wn; uniform float fh;').replace('#include <begin_vertex>', '#include <begin_vertex>\nwp = position; wn = normal; transformed += normal * fh * .42;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D cut, sp, fib, tG, tV, tA, tC, tS, tR; uniform float fh; varying vec3 wp, wn;').replace('#include <map_fragment>', `#include <map_fragment>
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D cut, sp, fib, tG, tV, tA, tC, tS, tR; uniform float fh; varying vec3 wp, wn;' + TRI).replace('#include <map_fragment>', `#include <map_fragment>
         { vec4 ct = texture2D(cut, vMapUv) * 48.; if (ct.a > 1. && wp.y > ct.r - 3. && wp.y < ct.g - 3.) discard; }
-        vec4 w = texture2D(sp, vMapUv); float g = clamp(1. - w.r - w.g - w.b - w.a, 0., 1.); vec3 n = normalize(wn); float stp = smoothstep(.62, .42, n.y); vec2 q = wp.xz + wp.y * vec2(.55, .45);
-        ${sh ? `float dist = length(vViewPosition); if (g < .55 || stp > .5 || dist > 190.) discard; vec2 f = texture2D(fib, q * .085 + fh * .006).rg; float len = .45 + .75 * texture2D(tG, q * .021).g; if (f.r * len * smoothstep(190., 120., dist) < fh * .62) discard;
-        vec3 dt = texture2D(tG, q * .09).rgb / .42; diffuseColor.rgb *= mix(vec3(1.), dt, .7) * (.62 + .75 * fh) * (.85 + .3 * f.g);` : `
-        vec3 dt = texture2D(tG, q * .09).rgb * g + texture2D(tV, q * .125).rgb * w.r + texture2D(tA, q * .1).rgb * w.g + texture2D(tC, q.yx * .18).rgb * w.b + texture2D(tS, q * .13).rgb * w.a;
-        dt /= max(g + w.r + w.g + w.b + w.a, .2) * .42; vec3 big = texture2D(tG, q * .017).rgb / .42; diffuseColor.rgb *= dt * mix(vec3(1.), big, .45 * g + .12);
+        vec4 w = texture2D(sp, vMapUv); float g = clamp(1. - w.r - w.g - w.b - w.a, 0., 1.); vec3 n = normalize(wn); float stp = smoothstep(.62, .42, n.y); vec2 q = wp.xz; vec3 tw = triW(n);
+        ${sh ? `float dist = length(vViewPosition); if (g < .55 || stp > .5 || dist > 190.) discard; vec2 qx = dFdx(wp.zy), qX = dFdy(wp.zy), qz = dFdx(wp.xy), qZ = dFdy(wp.xy), gx = dFdx(wp.xz), gy = dFdy(wp.xz); float jt = texture2D(tG, (wp.xz + wp.y) * .11).g * .5 - .1; if (max(tw.x, tw.z) > tw.y + jt) { if (tw.x > tw.z) { q = wp.zy; gx = qx; gy = qX; } else { q = wp.xy; gx = qz; gy = qZ; } } vec2 f = textureGrad(fib, q * .085 + fh * .006, gx * .085, gy * .085).rg; float len = .45 + .75 * textureGrad(tG, q * .021, gx * .021, gy * .021).g; if (f.r * len * smoothstep(190., 120., dist) < fh * .62) discard;
+        vec3 dt = tri(tG, wp, tw, .09) / .42; diffuseColor.rgb *= mix(vec3(1.), dt, .7) * (.62 + .75 * fh) * (.85 + .3 * f.g);` : `
+        vec3 dt = tri(tG, wp, tw, .09) * g + tri(tV, wp, tw, .125) * w.r + texture2D(tA, q * .1).rgb * w.g + texture2D(tC, q.yx * .18).rgb * w.b + texture2D(tS, q * .13).rgb * w.a;
+        dt /= max(g + w.r + w.g + w.b + w.a, .2) * .42; vec3 big = tri(tG, wp, tw, .017) / .42; diffuseColor.rgb *= dt * mix(vec3(1.), big, .45 * g + .12);
         vec3 rk = (abs(n.x) > abs(n.z) ? texture2D(tR, vec2(wp.z, wp.y) * .077).rgb : texture2D(tR, vec2(wp.x, wp.y) * .077).rgb) / .42 * vec3(.50, .45, .36); diffuseColor.rgb = mix(diffuseColor.rgb, rk, stp * step(w.r + w.g + w.b, .5));`}`);
     };
     return mat;

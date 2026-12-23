@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Kit, noise, clamp, lerp, smooth, canvas, rng, mats } from './util.js';
 import { photo } from './look.js';
 import { POLY, DPOLY } from './layout.js';
-import { inside, height, ground } from './terrain.js';
+import { inside, height, ground, TRI } from './terrain.js';
 import { tree, fir, bush, grass, lowTrees } from './nature.js';
 import * as B from './buildings.js';
 import * as V from './vehicles.js';
@@ -115,10 +115,10 @@ function groundMat([map, sp], E) {
   const m = new THREE.MeshStandardMaterial({ map, roughness: 1, name: 'world' }); m.userData.clean = 1; m.customProgramCacheKey = () => 'world';
   m.onBeforeCompile = s => { Object.assign(s.uniforms, { sp: { value: sp }, tG: { value: photo.grass }, tV: { value: photo.gravel }, tA: { value: photo.asphalt }, tS: { value: photo.soil }, tR: { value: photo.rock } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 wp, wn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nwp = position; wn = normal;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D sp, tG, tV, tA, tS, tR; varying vec3 wp, wn;').replace('#include <map_fragment>', `#include <map_fragment>
-      { vec3 w = texture2D(sp, vMapUv).rgb; float g = clamp(1. - w.r - w.g - w.b, 0., 1.); vec3 n = normalize(wn); vec2 q = wp.xz + wp.y * vec2(.55, .45);
-        vec3 dt = (texture2D(tG, q * .09).rgb * g + texture2D(tV, q * .125).rgb * w.r + texture2D(tA, q * .1).rgb * w.g + texture2D(tS, q * .13).rgb * w.b) / (max(g + w.r + w.g + w.b, .2) * .42);
-        vec3 big = texture2D(tG, q * .017).rgb / .42, huge = texture2D(tG, q.yx * .0031).rgb / .42; diffuseColor.rgb *= dt * mix(vec3(1.), big, .4 * g + .1) * mix(vec3(1.), huge, .35 * g);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D sp, tG, tV, tA, tS, tR; varying vec3 wp, wn;' + TRI).replace('#include <map_fragment>', `#include <map_fragment>
+      { vec3 w = texture2D(sp, vMapUv).rgb; float g = clamp(1. - w.r - w.g - w.b, 0., 1.); vec3 n = normalize(wn); vec2 q = wp.xz; vec3 tw = triW(n);
+        vec3 dt = (tri(tG, wp, tw, .09) * g + tri(tV, wp, tw, .125) * w.r + texture2D(tA, q * .1).rgb * w.g + texture2D(tS, q * .13).rgb * w.b) / (max(g + w.r + w.g + w.b, .2) * .42);
+        vec3 big = tri(tG, wp, tw, .017) / .42, huge = tri(tG, wp.zyx, tw.zyx, .0031) / .42; diffuseColor.rgb *= dt * mix(vec3(1.), big, .4 * g + .1) * mix(vec3(1.), huge, .35 * g);
         vec3 rk = (abs(n.x) > abs(n.z) ? texture2D(tR, wp.zy * .077).rgb : texture2D(tR, wp.xy * .077).rgb) / .42 * vec3(.33, .30, .235); diffuseColor.rgb = mix(diffuseColor.rgb, rk, smoothstep(.66, .46, n.y) * step(w.r + w.g, .5)); }`); };
   return m;
 }
