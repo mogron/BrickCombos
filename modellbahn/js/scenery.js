@@ -248,12 +248,12 @@ function depot(k, at, men, parkRow, P, dyn, veh) {
   // cobbled road, coaling plant
   const D = 0; k.m('cobble', 0x6d6b70).box(13, .12, 116, -103, 0, -110).box(26, .12, 10, -92, 0, -170); k.m('gravel', 0xb8ad94).box(3.4, .14, 80, -98.2, 0, -100);
   const COAL = 0x2e2e33, CON = 0x55575b; // coaling plant after the photos: walled bays, two crane blocks, bunker, steps
-  k.m('ashlar', CON).box(1.4, 3.8, 33, -112.6, D, -78); k.m('plank', 0x3b3c40).box(1.9, .3, 33, -112.6, D + 3.8, -78);
+  k.m('ashlar', CON).box(1.4, 5.8, 33, -112.6, D - 2, -78); k.box(.7, 5.7, 33, -113.55, D - 2, -78); k.m('plank', 0x3b3c40).box(1.9, .3, 33, -112.6, D + 3.8, -78);
   k.m('gravel', 0x262422).box(8.6, .09, 34, -117.2, 0, -78).box(9, .1, 11, -115, 0, -108.6);
-  for (const z of [-64.2, -71.2, -78.2, -85.2, -92]) k.m('ashlar', CON).box(6.6, 3.5, .7, -116.4, D, z); k.m('board', 0x34363a).box(.35, 1.1, 28, -119.6, D, -78.2);
+  for (const z of [-64.2, -71.2, -78.2, -85.2, -92]) k.m('ashlar', CON).box(6.6, 5.5, .7, -116.4, D - 2, z); k.m('board', 0x34363a).box(.35, 1.1, 28, -119.6, D, -78.2);
   for (const z of [-67.7, -74.7, -81.7, -88.6]) { k.m('gravel', COAL); const n = 15, m = 11, hh = (a, b) => { const v = Math.sin(a * 12.9 + b * 78.2 + z) * 43758.5; return v - Math.floor(v); }; k.loft(Array.from({ length: n + 1 }, (_, a) => Array.from({ length: m + 1 }, (_, b) => { const u = a / n, v = 1 - b / m; return [-113.3 - u * 6.1, .25 + 3.7 * Math.pow(1 - u, .8) * (1 - .25 * Math.pow(Math.abs(v * 2 - 1), 3)) + (hh(a, b) - .5) * .34, z - 3.1 + v * 6.2]; })), 0); }
   for (const z of [-96, -60]) at(-114.4, z, 0, () => {
-    k.m('ashlar', 0x5a5c61).box(7.6, 5.6, 6.6, 0, 0, 0); k.m('plaster', 0x77797c).box(8.2, .35, 7.2, 0, 5.6, 0).box(8, .4, 7, 0, 0, 0); k.m('plain', 0x2c2e30);
+    k.m('ashlar', 0x5a5c61).box(7.6, 7.6, 6.6, 0, -2, 0); k.m('plaster', 0x77797c).box(8.2, .35, 7.2, 0, 5.6, 0).box(8, 2.4, 7, 0, -2, 0); k.m('plain', 0x2c2e30);
     for (const e of [-3.8, 3.8]) for (let q = -3; q <= 3; q += 1.5) k.bar([q, 5.9, e * .88], [q, 7.2, e * .88], .09); for (const e of [-3.35, 3.35]) k.bar([-3, 7.2, e], [3, 7.2, e], .08).bar([-3, 6.6, e], [3, 6.6, e], .06);
     const cab = z < -80; k.m('plain', 0x2f3134).cyl(1.5, 1.3, .8, 0, 5.9, 0, 14);
     if (cab) { k.m('plank', 0x3e4042).lathe([[1.95, 6.7], [1.95, 8]], 6, 0, 0, 0); k.m('win', 0x4a565c).lathe([[1.9, 8], [1.9, 9.5]], 6, 0, 0, 0); k.m('plain', 0xb9b6aa); for (let a = 0; a < 6; a++) { const P2 = (t, y) => [Math.cos(t) * 1.94, y, Math.sin(t) * 1.94], t0 = a * PI / 3, t1 = t0 + PI / 3, l = (u, v, f) => u.map((c, n) => c + (v[n] - c) * f); k.bar(P2(t0, 8), P2(t0, 9.6), .16); for (const y of [8, 8.8, 9.5]) k.bar(P2(t0, y), P2(t1, y), .1); for (const f of [.33, .66]) k.bar(l(P2(t0, 8), P2(t1, 8), f), l(P2(t0, 9.5), P2(t1, 9.5), f), .07); } k.m('slate', 0x3a3b3d).lathe([[2.6, 9.5], [1.2, 10.7], [0, 11.3]], 6); }

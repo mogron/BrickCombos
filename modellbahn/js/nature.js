@@ -54,11 +54,11 @@ function habit(seed, n, y0, reach, rad, flat = .7) {
 function conifer(seed, tiers, base) { // whorls of drooping needle branches, each a bent strip
   const g = new Geo(), r = rng(seed);
   for (let i = 0; i < tiers; i++) {
-    const t = i / (tiers - 1), y = lerp(base, .95, Math.pow(t, .92)), w = lerp(.27, .05, Math.pow(t, .95)), m = t > .8 ? 6 : t > .5 ? 8 : 11, o = i * 2.4;
+    const t = i / (tiers - 1), y = lerp(base, .95, Math.pow(t, .92)), w = lerp(.27, .05, Math.pow(t, .95)), m = t > .8 ? 7 : t > .5 ? 10 : 14, o = i * 2.4;
     for (let k = 0; k < m; k++) {
-      const a = o + (k + (r() - .5) * .5) / m * 6.283, c = Math.cos(a), s = Math.sin(a), L = w * (.58 + r() * .72), hw = L * (.3 + r() * .16) + .012, tw = (r() - .5) * .5;
-      const yj = (r() - .5) * .05 * (1 - t), P = (f, dy, q) => V(c * L * f - s * hw * q, y + yj + dy * L + tw * hw * q, s * L * f + c * hw * q), n = V(c * .6, 1, s * .6).normalize(), sh = .62 + .3 * t + r() * .3;
-      g.quad(P(0, .2, 1), P(0, .2, -1), P(.55, -.2, -1), P(.55, -.2, 1), n, sh, [0, 0, 1, .55]); g.quad(P(.55, -.2, 1), P(.55, -.2, -1), P(1.03, -.36, -1), P(1.03, -.36, 1), n, sh * 1.5, [0, .55, 1, 1]);
+      const a = o + (k + (r() - .5) * .5) / m * 6.283, c = Math.cos(a), s = Math.sin(a), L = w * (.74 + r() * .42), hw = L * (.2 + r() * .1) + .014, tw = (r() - .5) * .5;
+      const yj = (r() - .5) * .05 * (1 - t), P = (f, dy, q) => V(c * L * f - s * hw * q, y + yj + dy * L + tw * hw * q, s * L * f + c * hw * q), n = V(c * .6, 1, s * .6).normalize(), sh = .85 + .35 * t + r() * .4;
+      g.quad(P(0, .2, 1), P(0, .2, -1), P(.55, -.2, -1), P(.55, -.2, 1), n, sh, [0, 0, 1, .55]); g.quad(P(.55, -.2, 1), P(.55, -.2, -1), P(1.03, -.36, -1), P(1.03, -.36, 1), n, sh * 2.5, [0, .55, 1, 1]);
     }
   }
   for (let k = 0; k < 2; k++) { const px = k ? V(.022, 0, 0) : V(0, 0, .022), t = V(0, 1.04, 0), b = V(0, .88, 0); g.quad(b.clone().sub(px), b.clone().add(px), t.clone().add(px), t.clone().sub(px), V(0, 1, 0), 1, [0, .4, 1, 1]); }
@@ -78,7 +78,7 @@ function rockGeo(seed) { // a weathered limestone face: bulging slab cut into le
 
 export const PAL = {
   leaf: [0x64703e, 0x747c42, 0x4f6440, 0x7e8048, 0x48583a, 0x66703e, 0x425238], olive: [0x857b48, 0x8f8049, 0x747040], yellow: [0xb3a24a, 0xc2a83e, 0x9c9446], chestnut: [0x7d7a30, 0x858034],
-  autumn: [0x97773f, 0x8a663c, 0xa38649], pine: [0x4c5a3c, 0x44523a, 0x566040, 0x46523c], vine: [0x6f8a34, 0x7c933a, 0x5f7a2e], ivy: [0x5f7230, 0x73803a, 0x8a8a40],
+  autumn: [0x97773f, 0x8a663c, 0xa38649], fir: [0x5c6654, 0x545e48, 0x666c58, 0x505a4a], pine: [0x4c5a3c, 0x44523a, 0x566040, 0x46523c], vine: [0x6f8a34, 0x7c933a, 0x5f7a2e], ivy: [0x5f7230, 0x73803a, 0x8a8a40],
 };
 const items = { tree: [], tree2: [], tree3: [], bush2: [], big: [], bush: [], tall: [], fir: [], fir2: [], tuft: [], rock: [], rock2: [], trunk: [] };
 const R = rng(31), pick = a => a[(R() * a.length) | 0];
@@ -89,7 +89,7 @@ const tone = (hex, v = .3) => new THREE.Color(hex).multiplyScalar((1 - v / 2 + R
 export function tree(x, z, h = 11, pal = 'leaf', w = 1, y = height(x, z)) { skip = nearTrack(x, z, h * w * .36, y + h * .18, y + h) || nearTrack(x, z, .5, y, y + h);
   const kind = h > 13 ? 'big' : w < .8 ? 'tall' : ['tree', 'tree2', 'tree3'][(R() * 3) | 0]; put(kind, x, y, z, h * w, h, tone(pick(PAL[pal]))); put('trunk', x, y - .6, z, h * .021 * w, h * .16 + .6, new THREE.Color(0x5e4a38));
 }
-export function fir(x, z, h = 10, y = height(x, z)) { skip = nearTrack(x, z, h * .32, y, y + h); put(R() < .5 ? 'fir' : 'fir2', x, y, z, h * (.95 + R() * .3), h, tone(pick(PAL.pine), .4)); put('trunk', x, y - .5, z, h * .022, h * .7, new THREE.Color(0x54402e)); }
+export function fir(x, z, h = 10, y = height(x, z)) { skip = nearTrack(x, z, h * .32, y, y + h); put(R() < .5 ? 'fir' : 'fir2', x, y, z, h * (.9 + R() * .3), h, tone(pick(PAL.fir), .3)); put('trunk', x, y - .5, z, h * .022, h * .7, new THREE.Color(0x54402e)); }
 export function pine(x, z, h = 12, y = height(x, z)) { skip = nearTrack(x, z, h * .24, y, y + h); // shaggy dark columnar trees of the skyline
   put('tall', x, y + h * .02, z, h * (.62 + R() * .2), h, tone(pick(PAL.pine), .4)); 
 }
@@ -127,7 +127,7 @@ export function buildNature(mRock, density = 1) {
   const trunk = new THREE.CylinderGeometry(.5, 1, 1, 5, 1, true); trunk.translate(0, .5, 0);
   const defs = {
     tree: [crown(1, 154, H.tree.lobes, .15), mL, H.tree.wood], tree2: [crown(11, 135, H.tree2.lobes, .16), mL, H.tree2.wood], tree3: [crown(12, 156, H.tree3.lobes, .14), mL, H.tree3.wood], big: [crown(2, 414, H.big.lobes, .122), mL, H.big.wood], tall: [crown(3, 132, H.tall.lobes, .15), mL, H.tall.wood],
-    bush: [crown(4, 26, [[0, .4, 0, .34, .36], [.2, .28, .1, .24, .24], [-.18, .3, -.12, .25, .28]], .46), mL], bush2: [crown(14, 26, [[0, .34, 0, .3, .3], [.24, .3, -.08, .26, .26], [-.2, .42, .1, .22, .3]], .44), mL], fir: [conifer(5, 24, .06), mN], fir2: [conifer(6, 18, .1), mN], tuft: [tuft(), mG], rock: [rockGeo(7), mR], rock2: [rockGeo(8), mR], trunk: [trunk, mT],
+    bush: [crown(4, 26, [[0, .4, 0, .34, .36], [.2, .28, .1, .24, .24], [-.18, .3, -.12, .25, .28]], .46), mL], bush2: [crown(14, 26, [[0, .34, 0, .3, .3], [.24, .3, -.08, .26, .26], [-.2, .42, .1, .22, .3]], .44), mL], fir: [conifer(5, 30, .06), mN], fir2: [conifer(6, 25, .1), mN], tuft: [tuft(), mG], rock: [rockGeo(7), mR], rock2: [rockGeo(8), mR], trunk: [trunk, mT],
   };
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = V(0, 1, 0);
   for (const [k, list0] of Object.entries(items)) {
