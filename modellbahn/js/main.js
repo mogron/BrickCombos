@@ -12,6 +12,7 @@ import { Sim, buildFleet, TURNOUTS } from './sim.js';
 import { loadPhotos, patch, bakeHeights, roomEnv, U } from './look.js';
 import { Sound } from './sound.js';
 import { buildUnderground } from './underground.js';
+import { Life } from './life.js';
 import { shapeWorld, buildWorld, worldY, sky, skyEnv } from './world.js';
 
 const $ = id => document.getElementById(id), tick = () => new Promise(r => setTimeout(r, 0)), q = new URLSearchParams(location.search);
@@ -32,7 +33,7 @@ async function start() {
   await step(68, 'Planting trees…'); scene.add(buildNature(mats.rock, hq ? 1 : .55)); if (world) scene.add(world.userData.trees()); await tick();
   await step(80, OPEN ? 'Hanging up the sky…' : 'Furnishing the attic…'); scene.add(k.build(), buildTrack(P)); const room = OPEN ? { grp: new THREE.Group(), up: new THREE.Group() } : buildRoom(new THREE.TextureLoader()); const dome = OPEN ? sky() : null; if (dome) { scene.add(dome); scene.fog = new THREE.FogExp2(0xc3d3e0, .00052); } scene.add(room.grp, room.up); await tick();
   await step(86, 'Digging the tunnels…'); const deep = buildUnderground(P); scene.add(deep); await tick();
-  await step(90, 'Putting trains on the rails…'); const sim = new Sim(P, scene, dyn); buildFleet(sim);
+  await step(90, 'Putting trains on the rails…'); const sim = new Sim(P, scene, dyn); buildFleet(sim); const life = OPEN ? new Life(scene, sim, hq) : null;
 
   // light: warm room spots by default, dim room with lit windows in the evening
   const hemi = new THREE.HemisphereLight(0xfff5e8, 0xb8a288, .5), sun = new THREE.DirectionalLight(0xffecd2, 2.6); sun.position.set(-70, 330, 40); sun.target.position.set(10, 0, 0); sun.castShadow = true; const S = sun.shadow; S.mapSize.set(4096, 4096); const m = Math.min(4096, renderer.capabilities.maxTextureSize); S.mapSize.set(m, m); S.camera.left = -262; S.camera.right = 262; S.camera.top = 235; S.camera.bottom = -235; S.camera.near = 60; S.camera.far = 480; S.bias = -.0006; S.normalBias = .16; S.radius = 2; sun.up.set(1, 0, 0);
@@ -53,14 +54,14 @@ async function start() {
   addEventListener('resize', size); size();
 
   // ---- viewpoints
-  const VIEWS = { Overview: OPEN ? [[-250, 210, 300], [30, 0, -30]] : [[-20, 96, 40], [150, 0, -110]], ...(OPEN ? { Lake: [[-88, 22, -70], [30, 0, 30]], Castle: [[60, 96, -330], [150, 70, -425]], 'River town': [[-290, 40, 60], [-430, 4, -40]] } : {}), Station: [[66, 36, -111], [138, 5, -111]], Viaduct: [[92, 30, -140], [152, 10, -218]], Warehouse: [[108, 32, 60], [196, 6, 92]], Langenburg: [[34, 60, 104], [36, 24, 232]], Schlechtbach: [[8, 46, -128], [2, 15, -214]], Vineyard: [[58, 48, -150], [56, 22, -228]], Depot: [[-84, 34, -72], [-146, 2, -148]], Staging: [[-100, 40, 96], [-206, 0, 30]], 'Hidden halt': [[-25.6, 4.7, 241.6], [-9, 3, 244.6]], Grotto: [[-34, 5, -243.4], [-18, 3.2, -237.4]], 'Spiral shaft': [[8.6, 9.4, 200], [-14, 6.5, 176]], 'Hidden yard': [[-182, 11, 222], [-140, 4, 238]], 'From above': [[10, 620, 260], [10, 0, 10]] };
+  const VIEWS = { Overview: OPEN ? [[-250, 210, 300], [30, 0, -30]] : [[-20, 96, 40], [150, 0, -110]], ...(OPEN ? { Lake: [[-88, 22, -70], [30, 0, 30]], Castle: [[60, 96, -330], [150, 70, -425]], 'River town': [[-290, 40, 60], [-430, 4, -40]], Fair: [[-41, 13, 8], [-71, 5.5, -21]], Football: [[20, 13, 111], [20, 0, 82]], 'Bus tour': [[0, 0, 0], [0, 0, 0]] } : {}), Station: [[66, 36, -111], [138, 5, -111]], Viaduct: [[92, 30, -140], [152, 10, -218]], Warehouse: [[108, 32, 60], [196, 6, 92]], Langenburg: [[34, 60, 104], [36, 24, 232]], Schlechtbach: [[8, 46, -128], [2, 15, -214]], Vineyard: [[58, 48, -150], [56, 22, -228]], Depot: [[-84, 34, -72], [-146, 2, -148]], Staging: [[-100, 40, 96], [-206, 0, 30]], 'Hidden halt': [[-25.6, 4.7, 241.6], [-9, 3, 244.6]], Grotto: [[-34, 5, -243.4], [-18, 3.2, -237.4]], 'Spiral shaft': [[8.6, 9.4, 200], [-14, 6.5, 176]], 'Hidden yard': [[-182, 11, 222], [-140, 4, 238]], 'From above': [[10, 620, 260], [10, 0, 10]] };
   let tween = null, mode = '', sel = sim.trains[0]; const vb = {};
   const goTo = (p, t, ms = 1400) => { setMode(''); if (matchMedia('(prefers-reduced-motion:reduce)').matches) ms = 1; tween = { a: cam.position.clone(), b: new THREE.Vector3(...p), c: ctl.target.clone(), d: new THREE.Vector3(...t), t: 0, ms }; };
-  for (const [n, [p, t]] of Object.entries(VIEWS)) { const b = vb[n] = document.createElement('button'); b.className = 'pl'; b.textContent = n; b.setAttribute('aria-pressed', 'false'); b.onclick = () => { goTo(p, t); mark(n); }; $('views').append(b); }
+  for (const [n, [p, t]] of Object.entries(VIEWS)) { const b = vb[n] = document.createElement('button'); b.className = 'pl'; b.textContent = n; b.setAttribute('aria-pressed', 'false'); b.onclick = () => { if (n === 'Bus tour') setMode('bus'); else goTo(p, t); mark(n); }; $('views').append(b); }
   const mark = n => { for (const [k2, b] of Object.entries(vb)) b.setAttribute('aria-pressed', k2 === n); };
   function setMode(m2) { mode = m2; $('fol').setAttribute('aria-pressed', m2 === 'follow'); $('rid').setAttribute('aria-pressed', m2 === 'cab'); ctl.enabled = m2 !== 'cab'; ctl.minDistance = m2 === 'follow' ? 14 : 8; if (m2) { tween = null; mark(''); fresh = true; } cam.near = m2 === 'cab' ? .5 : 1; cam.updateProjectionMatrix(); }
   let fresh = false; { const v = VIEWS[q.get('view')] || VIEWS.Overview; cam.position.set(...v[0]); ctl.target.set(...v[1]); mark(q.get('view') || 'Overview'); }
-  ctl.addEventListener('start', () => { tween = null; mark(''); });
+  ctl.addEventListener('start', () => { tween = null; if (mode === 'bus') setMode(''); mark(''); });
 
   // ---- throttle
   const who = $('who'); sim.trains.forEach((t, i) => who.add(new Option(t.name, i)));
@@ -89,10 +90,11 @@ async function start() {
     if (night !== nightT) { night = clamp(night + Math.sign(nightT - night) * dt * 1.2, 0, 1); setLight(night); }
     if (tween) { tween.t += dt * 1000 / tween.ms; const e = tween.t >= 1 ? 1 : tween.t * tween.t * (3 - 2 * tween.t); cam.position.lerpVectors(tween.a, tween.b, e); ctl.target.lerpVectors(tween.c, tween.d, e); if (tween.t >= 1) tween = null; }
     if (mode === 'follow') { const mid = sim.pos(sel, sel.head - Math.min(sel.len * .3, 30)); tmp.set(mid[0], mid[1] + 3, mid[2]); if (fresh) { const c = sel.cars[0].g, d = new THREE.Vector3(sel.cars[0].rev * 16, 0, 0).applyQuaternion(c.quaternion), toC = new THREE.Vector3(10 - tmp.x, 0, -tmp.z).normalize(); cam.position.copy(tmp).addScaledVector(toC, 46).addScaledVector(d, 1.6).setY(tmp.y + 20); ctl.target.copy(tmp); pv.copy(tmp); fresh = false; } cam.position.add(tmp).sub(pv); ctl.target.add(tmp).sub(pv); pv.copy(tmp); }
+    if (mode === 'bus') { const b = life.tour, ca = Math.cos(b.a), sa = -Math.sin(b.a); tmp.set(b.x - ca * 17, b.y + 7.5, b.z - sa * 17); tmp.y = Math.max(tmp.y, worldY(tmp.x, tmp.z) + 3); const k = fresh ? 1 : 1 - Math.exp(-dt * 2.6); cam.position.lerp(tmp, k); tmp.set(b.x + ca * 9, b.y + 2.6, b.z + sa * 9); pv.lerp(tmp, fresh ? 1 : 1 - Math.exp(-dt * 4)); fresh = false; ctl.target.copy(pv); cam.lookAt(pv); }
     if (mode === 'cab') { const fwd = sel.dir > 0, c = fwd ? sel.cars[0] : sel.cars[sel.cars.length - 1], x = (fwd ? 1 : -1) * c.rev * (c.v.len / 2 + .6); c.g.updateMatrixWorld(); cam.position.set(x, 4.4, 0).applyMatrix4(c.g.matrixWorld); tmp.set(x + (fwd ? 1 : -1) * c.rev * 17, 3, 0).applyMatrix4(c.g.matrixWorld);
-      const ah = fwd ? sel.head + 17 : sel.head - sel.len - 17; if (ah > 0 && ah < sim.total(sel)) { const a = sim.pos(sel, ah); tmp.set(a[0], a[1] + 3.3, a[2]); } if (fresh || pv.distanceTo(tmp) > 14) { pv.copy(tmp); fresh = false; } pv.lerp(tmp, 1 - Math.exp(-dt * 9)); cam.lookAt(pv); ctl.target.copy(pv); } else ctl.update();
+      const ah = fwd ? sel.head + 17 : sel.head - sel.len - 17; if (ah > 0 && ah < sim.total(sel)) { const a = sim.pos(sel, ah); tmp.set(a[0], a[1] + 3.3, a[2]); } if (fresh || pv.distanceTo(tmp) > 14) { pv.copy(tmp); fresh = false; } pv.lerp(tmp, 1 - Math.exp(-dt * 9)); cam.lookAt(pv); ctl.target.copy(pv); } else if (mode !== 'bus') ctl.update();
     { const c = cam.position, un = deep.userData.inside(c.x, c.y, c.z); dark += ((un ? 1 : 0) - dark) * Math.min(1, dt * 3); deep.userData.cull(c, un); U.cave.value = dark * 1.1; U.head.value = mode === 'cab' ? Math.max(dark, night * .55) : 0; }
-    if (OPEN) { if (mode !== 'cab' && dark < .5) { const c = cam.position, y = worldY(c.x, c.z) + 1.6; if (c.y < y && !tween && !deep.userData.inside(ctl.target.x, ctl.target.y, ctl.target.z)) c.y = y; } dome.position.copy(cam.position); dome.material.uniforms.t.value = now / 1000; world.userData.tick(now, dt); }
+    if (OPEN) { if (mode !== 'cab' && dark < .5) { const c = cam.position, y = worldY(c.x, c.z) + 1.6; if (c.y < y && !tween && !deep.userData.inside(ctl.target.x, ctl.target.y, ctl.target.z)) c.y = y; } dome.position.copy(cam.position); dome.material.uniforms.t.value = now / 1000; world.userData.tick(now, dt); life.step(dt, cam.position, night, sim.smoke.mat.uniforms.px.value); snd.world(cam.position, dark, night, life, dt); }
     room.up.visible = cam.position.y < ceil(cam.position.x) + 4 && Math.abs(cam.position.z) < 262;
     let n = 0; const hp = hg.attributes.position; for (const t of sim.trains) { const c = t.dir > 0 ? t.cars[0] : t.cars[t.cars.length - 1]; for (const l of c.v.lamps) if (n < 20) { tmp.set(l[0] * (c.v.kind === 'railbus' && t.dir < 0 ? 1 : 1), l[1], l[2]).applyMatrix4(c.g.matrixWorld); hp.setXYZ(n++, tmp.x, tmp.y, tmp.z); } } hg.setDrawRange(0, n); hp.needsUpdate = true;
     if ((ui += dt) > .12) { ui = 0; $('kmh').firstChild.nodeValue = sim.kmh(sel) + ' '; $('stat').textContent = sel.status; if (sel.shuttle || sel.turn === false) $('dir').textContent = sel.dir > 0 ? 'Reverse' : 'Forward'; for (const [id, L] of Object.entries(lines)) { const o = sim.E[id].own; for (const l of L) { l.style.stroke = o ? o.color : ''; l.classList.toggle('own', !!o); } } dots.forEach((d, i) => { const p = sim.pos(sim.trains[i], sim.trains[i].head - 6); d.g.setAttribute('transform', `translate(${p[0].toFixed(1)} ${p[2].toFixed(1)})`); d.c.setAttribute('r', sim.trains[i] === sel ? 13 : 9); }); snd.update(sel, dark); }
@@ -101,8 +103,8 @@ async function start() {
     for (const f of furs) f.visible = !lean && cam.position.distanceTo(f.geometry.boundingSphere.center) - f.geometry.boundingSphere.radius < 190; renderer.render(scene, cam);
   };
   const size2 = () => renderer.setSize(innerWidth, innerHeight, false);
-  pick(sim.trains[0]); await step(96, 'Switching on the lights…'); bakeHeights(renderer, scene, [deep, room.grp, room.up, sim.smoke.p, glow, heads, ...(dome ? [dome] : []), ...sim.trains.flatMap(t => t.cars.map(c => c.g))]); renderer.shadowMap.needsUpdate = true; frame(performance.now()); room.up.visible = true;
+  pick(sim.trains[0]); await step(96, 'Switching on the lights…'); bakeHeights(renderer, scene, [deep, room.grp, room.up, sim.smoke.p, glow, heads, ...(dome ? [dome, life.g] : []), ...sim.trains.flatMap(t => t.cars.map(c => c.g))]); renderer.shadowMap.needsUpdate = true; frame(performance.now()); room.up.visible = true;
   $('bar').firstChild.style.width = '100%'; $('load').classList.add('off'); setTimeout(() => $('load').hidden = true, 600); if (innerWidth > 760) document.body.dataset.tab = 'cab'; [...$('tabs').children][0].setAttribute('aria-pressed', 'true'); size();
-  window.__mats = mats; window.__sim = { deep, sim, cam, ctl, renderer, scene, goTo, setLight, setMode, pick, height, P, frame }; if (!q.has('shot')) renderer.setAnimationLoop(frame);
+  window.__mats = mats; window.__sim = { deep, sim, cam, ctl, renderer, scene, goTo, life, worldY, setLight, night: n => { night = nightT = n; setLight(n); }, setMode, pick, height, P, frame }; if (!q.has('shot')) renderer.setAnimationLoop(frame);
 }
 start().catch(e => { console.error(e); $('msg').textContent = 'The model could not start: ' + e.message + '. It needs a browser with WebGL 2.'; });
