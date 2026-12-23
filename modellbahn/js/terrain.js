@@ -79,7 +79,7 @@ export const road = (type, w, pts, bit = 2) => PAINT.push({ type, w, pts, bit })
 export const area = (type, pts, bit = 2) => FILLS.push({ type, pts, bit });
 const TYPE = { gravel: '#ff0000', lane: '#a00000', asphalt: '#00ff00', cobble: '#008000', walk: '#008080', soil: '#0000ff', crop: '#000080', water: '#ff00ff', dark: '#ffff00', meadow: '#00ffff', grass: '#000000' };
 const SPL = { ff0000: 0, a00000: 0, '00ffff': undefined, '00ff00': 1, ffff00: 1, '008000': 2, '008080': 2, '0000ff': 3, '000080': 3, ff00ff: 3 };
-const RGB = { ff0000: [160, 145, 124], a00000: [160, 144, 118], '00ff00': [146, 149, 154], '008080': [168, 162, 148], '008000': [122, 118, 116], '0000ff': [108, 80, 56], '000080': [104, 78, 42], ff00ff: OPEN ? [92, 90, 72] : [92, 62, 44], ffff00: [66, 60, 55], '00ffff': [140, 150, 74] };
+const RGB = { ff0000: [160, 145, 124], a00000: [160, 144, 118], '00ff00': OPEN ? [143, 134, 119] : [146, 149, 154], '008080': [168, 162, 148], '008000': [122, 118, 116], '0000ff': [108, 80, 56], '000080': [104, 78, 42], ff00ff: OPEN ? [92, 90, 72] : [92, 62, 44], ffff00: [66, 60, 55], '00ffff': [140, 150, 74] };
 
 let cls, MW, MH;
 export function paintClasses() {
@@ -144,7 +144,7 @@ export function buildTerrain(paths, hq) {
         vec4 w = texture2D(sp, vMapUv); float g = clamp(1. - w.r - w.g - w.b - w.a, 0., 1.); vec3 n = normalize(wn); float stp = smoothstep(.62, .42, n.y); vec2 q = wp.xz; vec3 tw = triW(n);
         ${sh ? `float dist = length(vViewPosition); if (g < .55 || stp > .5 || dist > 190.) discard; vec2 qx = dFdx(wp.zy), qX = dFdy(wp.zy), qz = dFdx(wp.xy), qZ = dFdy(wp.xy), gx = dFdx(wp.xz), gy = dFdy(wp.xz); float jt = texture2D(tG, (wp.xz + wp.y) * .11).g * .5 - .1; if (max(tw.x, tw.z) > tw.y + jt) { if (tw.x > tw.z) { q = wp.zy; gx = qx; gy = qX; } else { q = wp.xy; gx = qz; gy = qZ; } } vec2 f = textureGrad(fib, q * .085 + fh * .006, gx * .085, gy * .085).rg; float len = .45 + .75 * textureGrad(tG, q * .021, gx * .021, gy * .021).g; if (f.r * len * smoothstep(190., 120., dist) < fh * .62) discard;
         vec3 dt = tri(tG, wp, tw, .09) / .42; diffuseColor.rgb *= mix(vec3(1.), dt, .7) * (.62 + .75 * fh) * (.85 + .3 * f.g);` : `
-        vec3 dt = tri(tG, wp, tw, .09) * g + tri(tV, wp, tw, .125) * w.r + texture2D(tA, q * .1).rgb * w.g + texture2D(tC, q.yx * .18).rgb * w.b + mix(vec3(dot(texture2D(tS, q * .13).rgb, vec3(.6, .3, .1))), texture2D(tS, q * .13).rgb, .25) * w.a;
+        vec3 dt = tri(tG, wp, tw, .09) * g + tri(tV, wp, tw, .125) * w.r + ${OPEN ? 'vec3(dot(texture2D(tA, q * .1).rgb, vec3(.333))) * vec3(1.06, 1., .92)' : 'texture2D(tA, q * .1).rgb'} * w.g + texture2D(tC, q.yx * .18).rgb * w.b + mix(vec3(dot(texture2D(tS, q * .13).rgb, vec3(.6, .3, .1))), texture2D(tS, q * .13).rgb, .25) * w.a;
         dt /= max(g + w.r + w.g + w.b + w.a, .2) * .42; vec3 big = tri(tG, wp, tw, .017) / .42; diffuseColor.rgb *= dt * mix(vec3(1.), big, .45 * g + .12);
         vec3 rk = (abs(n.x) > abs(n.z) ? texture2D(tR, vec2(wp.z, wp.y) * .077).rgb : texture2D(tR, vec2(wp.x, wp.y) * .077).rgb) / .42 * vec3(.50, .45, .36); diffuseColor.rgb = mix(diffuseColor.rgb, rk, stp * max(step(w.r + w.g + w.b, .5), smoothstep(.55, .38, n.y)));`}`);
     };

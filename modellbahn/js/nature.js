@@ -1,6 +1,6 @@
 // Trees, bushes, conifers, tufts, rock outcrops, vines.
 import * as THREE from 'three';
-import { rng, noise, canvas, clamp, lerp } from './util.js';
+import { rng, noise, canvas, clamp, lerp, OPEN } from './util.js';
 import { photo } from './look.js';
 import { height, slope, inside, occupied, nearTrack } from './terrain.js';
 
@@ -86,16 +86,16 @@ let skip = false; // set while the next plant would reach into the space a train
 const put = (kind, x, y, z, sx, sy, col, ry = R() * 6.283) => { if (!skip) items[kind].push([x, y, z, sx, sy, col, ry]); };
 const tone = (hex, v = .3) => new THREE.Color(hex).multiplyScalar((1 - v / 2 + R() * v) * 1.5);
 
-export function tree(x, z, h = 11, pal = 'leaf', w = 1, y = height(x, z)) { skip = nearTrack(x, z, h * w * .36, y + h * .18, y + h) || nearTrack(x, z, .5, y, y + h);
+export function tree(x, z, h = 11, pal = 'leaf', w = 1, y = height(x, z)) { skip = nearTrack(x, z, h * w * .47, y + h * .18, y + h) || nearTrack(x, z, .5, y, y + h);
   const kind = h > 13 ? 'big' : w < .8 ? 'tall' : ['tree', 'tree2', 'tree3'][(R() * 3) | 0]; put(kind, x, y, z, h * w, h, tone(pick(PAL[pal]))); put('trunk', x, y - .6, z, h * .021 * w, h * .16 + .6, new THREE.Color(0x5e4a38));
 }
-export function fir(x, z, h = 10, y = height(x, z)) { skip = nearTrack(x, z, h * .32, y, y + h); put(R() < .5 ? 'fir' : 'fir2', x, y, z, h * (.9 + R() * .3), h, tone(pick(PAL.fir), .3)); put('trunk', x, y - .5, z, h * .022, h * .7, new THREE.Color(0x54402e)); }
+export function fir(x, z, h = 10, y = height(x, z)) { skip = nearTrack(x, z, h * .4, y, y + h); put(R() < .5 ? 'fir' : 'fir2', x, y, z, h * (.9 + R() * .3), h, tone(pick(PAL.fir), .3)); put('trunk', x, y - .5, z, h * .022, h * .7, new THREE.Color(0x54402e)); }
 export function pine(x, z, h = 12, y = height(x, z)) { skip = nearTrack(x, z, h * .24, y, y + h); // shaggy dark columnar trees of the skyline
   put('tall', x, y + h * .02, z, h * (.62 + R() * .2), h, tone(pick(PAL.pine), .4)); 
 }
 export function vine(x, z, h, pal, y) { skip = false; put(R() < .5 ? 'bush' : 'bush2', x, y + h * .22, z, 1.45, h * .85, tone(pick(PAL[pal]), .4)); }
 export function bush(x, z, s = 3, pal = 'leaf', y = height(x, z)) { skip = nearTrack(x, z, s * .76, y - s * .1, y + s); put(R() < .5 ? 'bush' : 'bush2', x, y - s * .12, z, s, s * (.7 + R() * .3), tone(pick(PAL[pal]))); }
-export function rock(x, z, w = 9, h = 5, ry = 0, y = height(x, z)) { const dx = Math.sin(ry) * 3, dz = Math.cos(ry) * 3; if (height(x + dx, z + dz) > height(x - dx, z - dz) + .5) ry += Math.PI; /* the modelled face looks downhill */ skip = nearTrack(x, z, w * .56, y - h * .3, y + h); put(R() < .5 ? 'rock' : 'rock2', x, y - h * .22, z, w / 2, h * 1.15, tone(0xc9c0ab, .2), ry + (R() - .5) * .3); }
+export function rock(x, z, w = 9, h = 5, ry = 0, y = height(x, z)) { const dx = Math.sin(ry) * 3, dz = Math.cos(ry) * 3; if (height(x + dx, z + dz) > height(x - dx, z - dz) + .5) ry += Math.PI; /* the modelled face looks downhill */ if (OPEN) { const q = (Math.max(height(x + dx, z + dz), height(x - dx, z - dz)) - y + .7) / .93; if (q < Math.min(h, 2.2)) return; h = Math.min(h, q); } /* no slab stands clear of the slope behind it */ skip = nearTrack(x, z, w * .56, y - h * .3, y + h); put(R() < .5 ? 'rock' : 'rock2', x, y - h * .22, z, w / 2, h * 1.15, tone(0xc9c0ab, .2), ry + (R() - .5) * .3); }
 export function grass(x, z, s, col, y = height(x, z)) { skip = nearTrack(x, z, s * .3 - .5, y, y + s); put('tuft', x, y, z, s * 1.2, s, tone(col).multiplyScalar(.62)); }
 
 const free = (x, z, r, bits = 255) => { for (let a = 0; a < 6.28; a += 1.05) if (occupied(x + Math.cos(a) * r, z + Math.sin(a) * r, bits)) return false; return !occupied(x, z, bits); };

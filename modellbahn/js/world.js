@@ -5,7 +5,7 @@ import { Kit, noise, clamp, lerp, smooth, canvas, rng, mats } from './util.js';
 import { photo } from './look.js';
 import { POLY, DPOLY } from './layout.js';
 import { inside, height, ground, TRI } from './terrain.js';
-import { tree, fir, bush, grass, lowTrees } from './nature.js';
+import { tree, fir, bush, grass, rock, lowTrees } from './nature.js';
 import * as B from './buildings.js';
 import * as V from './vehicles.js';
 
@@ -186,6 +186,7 @@ function details() {
   k.m('stone', 0x8f8672).box(9.5, 2.7, 8, -63.6, -.5, 168).box(9.5, 11, .6, -63.6, -.4, 171.7).box(9.5, 11, .6, -63.6, -.4, 164.3).box(9.5, .5, 8, -63.6, 10.5, 168); // lining between the wall and the bore behind it
   // the gap between sheet and country closed from below, and the big walls run on into the hillside
   for (let i = 0; i + 1 < EDGE.length; i++) { const [a, b] = [EDGE[i], EDGE[i + 1]]; if (Math.hypot(a[0] - b[0], a[1] - b[1]) > 7 || b[1] < -254 && b[0] < -74 || a[1] < -254 && a[0] < -74) continue; k.m('rough', 0x6b6640).poly([[a[0], a[2] - 6, a[1]], [b[0], b[2] - 6, b[1]], [b[0], b[2] - .5, b[1]], [a[0], a[2] - .5, a[1]]], null, true); }
+  for (const [x, z, w, h, a] of [[112.4, -255.4, 6, 3.4, .1], [115, -252.6, 4, 2.4, -1.2], [109.4, -253, 3.6, 2, 1.3]]) rock(x, z, w, h, a, height(x, Math.max(z, -254)) + .2); for (const [x, z, s] of [[116.6, -254, 3], [108, -255.4, 3.4], [114.6, -249.4, 2.2], [108.4, -249.6, 2.4], [112, -257.6, 3.6], [117, -250.6, 2.6], [115.6, -257, 3]]) bush(x, z, s, 'leaf', height(clamp(x, -200, 230), Math.max(z, -254))); // the spring of the brook
   k.m('stone', 0xb0a48c).box(1.7, 5.2, 21, 98.3, -4.9, -141.2).box(2.1, .3, 21.4, 98.3, .3, -141.2); // quay where the brook comes out from under the yard
   for (const [x, z, d, h] of [[-78.65, -259.5, 9.4, height(-77, -254) + 1.4], [-192.6, 259, 8.4, height(-190, 254) + .5]]) k.m('stone', 0xa99d86).box(1.5, h + 9, d, x, -9, z);
   { const [x, z, a, y] = BRIDGE2; k.push(x, 0, z, -a); k.m('asphalt', 0x807d76).box(13, .7, 5.4, 0, y - .7, 0); for (const s of [-1, 1]) { k.m('stone', 0xb8a98c).box(13, 2.6, .7, 0, y - 1.4, s * 3); k.m('ashlar', 0xc8bca2).box(13.4, .25, 1, 0, y + 1.2, s * 3); } for (const s of [-1, 1]) k.m('stone', 0xa89a7e).box(1.4, 6, 6.6, s * 5.8, y - 6.4, 0); k.pop(); }
@@ -228,7 +229,7 @@ export function buildWorld(hq) {
     for (const L of [[[112, -254.5], [110, -235], [109, -215], [108, -195], [106, -172], [102.6, -155.4]], [[210.5, -45], [198.4, -45]]]) { // the painted streams of the layout carry water out here
       const c = new THREE.CatmullRomCurve3(L.map(p => new THREE.Vector3(p[0], 0, p[1]))), n = Math.round(c.getLength() / .7), w = L.length > 2 ? 2 : 1.3, P = [], N = [], I = [];
       for (let i = 0; i <= n; i++) { const p = c.getPointAt(i / n), t = c.getTangentAt(i / n), y0 = height(p.x, p.z); for (let j = 0; j < 7; j++) { const q = (j / 3 - 1) * w, x = p.x - t.z * q, z = p.z + t.x * q; P.push(x, Math.max(y0 + .1, Math.min(height(x, z), y0 + .9) + .07), z); N.push(0, 1, 0); if (i && j) { const o = i * 7 + j; I.push(o - 8, o - 1, o - 7, o - 7, o - 1, o); } } }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setIndex(I); const m = water(new THREE.Mesh(g)); m.material.side = THREE.DoubleSide; grp.add(m); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setIndex(I); const m = water(new THREE.Mesh(g)); m.material.side = THREE.DoubleSide; m.material.envMapIntensity = .42; m.material.roughness = .22; m.material.color.set(0x2f463c); grp.add(m); }
     const k = new Kit(5); k.push(102.5, height(102.6, -156) - 1.1, -154.9, .2); k.m('stone', 0xb0a48c).box(1.5, 2.6, 1, -2.35, 0, 0).box(1.5, 2.6, 1, 2.35, 0, 0).box(3.2, .8, 1, 0, 1.8, 0).box(6.6, .35, 1.4, 0, 2.6, 0); k.m('plain', 0x0b0d0c).box(3.2, 1.8, .2, 0, 0, -.1); k.m('stone', 0xb0a48c).box(6.2, 2.6, .5, 0, 0, .3); k.pop(); grp.add(k.build()); } // the brook goes under the yard
   for (const t of TOWNS) grp.add(town(t)); grp.add(details());
   // trees: detailed ones round the rim and the lake, simple ones beyond, whole clumps in the distance
