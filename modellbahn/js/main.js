@@ -44,11 +44,13 @@ async function start() {
   setLight(0);
   scene.environment = roomEnv(renderer); scene.traverse(o => { if (o.material) [].concat(o.material).forEach(patch); });
 
-  let lean = 0; const furs = []; scene.traverse(o => { if (o.name === 'fur') { o.geometry.computeBoundingSphere(); furs.push(o); } }); const size = () => { const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio || 1, hq ? 2 : 1.25); renderer.setPixelRatio(pr); renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = clamp(46 * Math.pow(1.5 / cam.aspect, .55), 40, 74); cam.updateProjectionMatrix(); sim.smoke.mat.uniforms.px.value = h * pr / (2 * Math.tan(cam.fov * Math.PI / 360)); };
+  let lean = 0; const furs = []; scene.traverse(o => { if (o.name === 'fur') { o.geometry.computeBoundingSphere(); furs.push(o); } }); const size = () => { const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio || 1, hq ? 2 : 1.25); renderer.setPixelRatio(pr); renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = clamp(46 * Math.pow(1.5 / cam.aspect, .55), 40, 74); // On a phone the open panel covers the lower part: centre the picture in what stays free.
+    const pn = $(document.body.dataset.tab), top = pn && w <= 760 && h > 560 ? pn.getBoundingClientRect().top : 0, dy = top > 0 ? Math.max(0, (h - top) / 2 - 50) : 0; if (dy) cam.setViewOffset(w, h, 0, Math.round(dy), w, h); else cam.clearViewOffset();
+    cam.updateProjectionMatrix(); sim.smoke.mat.uniforms.px.value = h * pr / (2 * Math.tan(cam.fov * Math.PI / 360)); };
   addEventListener('resize', size); size();
 
   // ---- viewpoints
-  const VIEWS = { Overview: [[-20, 96, 40], [150, 0, -110]], Station: [[72, 34, -92], [160, 2, -92]], Viaduct: [[92, 30, -140], [152, 10, -218]], Warehouse: [[108, 32, 60], [196, 6, 92]], Langenburg: [[34, 60, 104], [36, 24, 232]], Schlechtbach: [[8, 46, -128], [2, 15, -214]], Vineyard: [[58, 48, -150], [56, 22, -228]], Depot: [[-84, 34, -72], [-146, 2, -148]], Staging: [[-100, 40, 96], [-206, 0, 30]], 'Hidden halt': [[-25.6, 4.7, 241.6], [-9, 3, 244.6]], Grotto: [[-34, 5, -243.4], [-18, 3.2, -237.4]], 'Spiral shaft': [[8.6, 9.4, 200], [-14, 6.5, 176]], 'Hidden yard': [[-182, 11, 222], [-140, 4, 238]], 'From above': [[10, 620, 260], [10, 0, 10]] };
+  const VIEWS = { Overview: [[-20, 96, 40], [150, 0, -110]], Station: [[66, 36, -111], [138, 5, -111]], Viaduct: [[92, 30, -140], [152, 10, -218]], Warehouse: [[108, 32, 60], [196, 6, 92]], Langenburg: [[34, 60, 104], [36, 24, 232]], Schlechtbach: [[8, 46, -128], [2, 15, -214]], Vineyard: [[58, 48, -150], [56, 22, -228]], Depot: [[-84, 34, -72], [-146, 2, -148]], Staging: [[-100, 40, 96], [-206, 0, 30]], 'Hidden halt': [[-25.6, 4.7, 241.6], [-9, 3, 244.6]], Grotto: [[-34, 5, -243.4], [-18, 3.2, -237.4]], 'Spiral shaft': [[8.6, 9.4, 200], [-14, 6.5, 176]], 'Hidden yard': [[-182, 11, 222], [-140, 4, 238]], 'From above': [[10, 620, 260], [10, 0, 10]] };
   let tween = null, mode = '', sel = sim.trains[0]; const vb = {};
   const goTo = (p, t, ms = 1400) => { setMode(''); if (matchMedia('(prefers-reduced-motion:reduce)').matches) ms = 1; tween = { a: cam.position.clone(), b: new THREE.Vector3(...p), c: ctl.target.clone(), d: new THREE.Vector3(...t), t: 0, ms }; };
   for (const [n, [p, t]] of Object.entries(VIEWS)) { const b = vb[n] = document.createElement('button'); b.className = 'pl'; b.textContent = n; b.setAttribute('aria-pressed', 'false'); b.onclick = () => { goTo(p, t); mark(n); }; $('views').append(b); }
@@ -66,7 +68,7 @@ async function start() {
   const snd = new Sound(); $('snd').onclick = () => $('snd').setAttribute('aria-pressed', snd.toggle()); $('whi').onclick = () => { snd.whistle(sel); if (sel.cars[0].v.chim) for (let i = 0; i < 6; i++) sim.smoke.emit(new THREE.Vector3(sel.cars[0].v.chim[0] - 4, sel.cars[0].v.chim[1], 0).applyMatrix4(sel.cars[0].g.matrixWorld), 10); };
   sim.onPuff = t => { if (t === sel) snd.chuff(t.v); };
   $('night').onclick = () => { nightT = nightT ? 0 : 1; $('night').setAttribute('aria-pressed', !!nightT); }; $('help').onclick = () => $('info').showModal(); $('close').onclick = () => $('info').close(); $('hq').onchange = e => { hq = e.target.checked; store.set('mb-hq', hq ? 1 : 0); size(); };
-  for (const b of $('tabs').children) b.onclick = () => { document.body.dataset.tab = b.dataset.t; for (const c of $('tabs').children) c.setAttribute('aria-pressed', c === b); };
+  for (const b of $('tabs').children) b.onclick = () => { document.body.dataset.tab = b.dataset.t; for (const c of $('tabs').children) c.setAttribute('aria-pressed', c === b); size(); };
   addEventListener('keydown', e => { if (e.target.matches('input,select') || $('info').open) return; const d = { ArrowUp: .05, ArrowDown: -.05 }[e.key]; if (d) { sel.set = clamp(sel.set + d, 0, 1); $('thr').value = sel.set * 100; e.preventDefault(); } else if (e.key === ' ' && !e.target.matches('button')) { halt(); e.preventDefault(); } else if (e.key === 'h' || e.key === 'H') $('whi').click(); });
 
   // ---- track plan
@@ -96,7 +98,7 @@ async function start() {
   };
   const size2 = () => renderer.setSize(innerWidth, innerHeight, false);
   pick(sim.trains[0]); await step(96, 'Switching on the lights…'); bakeHeights(renderer, scene, [deep, room.grp, room.up, sim.smoke.p, glow, heads, ...sim.trains.flatMap(t => t.cars.map(c => c.g))]); renderer.shadowMap.needsUpdate = true; frame(performance.now()); room.up.visible = true;
-  $('bar').firstChild.style.width = '100%'; $('load').classList.add('off'); setTimeout(() => $('load').hidden = true, 600); if (innerWidth > 760) document.body.dataset.tab = 'cab'; [...$('tabs').children][0].setAttribute('aria-pressed', 'true');
+  $('bar').firstChild.style.width = '100%'; $('load').classList.add('off'); setTimeout(() => $('load').hidden = true, 600); if (innerWidth > 760) document.body.dataset.tab = 'cab'; [...$('tabs').children][0].setAttribute('aria-pressed', 'true'); size();
   window.__mats = mats; window.__sim = { deep, sim, cam, ctl, renderer, scene, goTo, setLight, setMode, pick, height, P, frame }; if (!q.has('shot')) renderer.setAnimationLoop(frame);
 }
 start().catch(e => { console.error(e); $('msg').textContent = 'The model could not start: ' + e.message + '. It needs a browser with WebGL 2.'; });
