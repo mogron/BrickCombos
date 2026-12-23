@@ -25,6 +25,7 @@ h1,h2,.lab{font-family:"Barlow Condensed","DIN Condensed","Arial Narrow",Arial,s
 .pl[aria-pressed=true]{background:var(--ink);color:var(--strip)}
 #tools{display:flex;gap:6px;padding:3px}
 .ic{width:44px;height:44px;padding:0;display:grid;place-items:center;background:var(--dark);color:var(--strip);border-radius:50%;box-shadow:0 2px 6px #0008}
+#snd[aria-pressed=true] .off,#snd[aria-pressed=false] .on{display:none}
 .ic[aria-pressed=true]{background:var(--strip);color:var(--ink)}
 .ic svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .card{position:fixed;bottom:max(12px,env(safe-area-inset-bottom));border-radius:8px;box-shadow:0 8px 24px #000a}
@@ -89,7 +90,7 @@ h1,h2,.lab{font-family:"Barlow Condensed","DIN Condensed","Arial Narrow",Arial,s
 <div id="top"><div id="views" role="group" aria-label="Viewpoints"></div>
 <div id="tools">
 <button class="ic" id="night" aria-pressed="false" aria-label="Evening light" title="Evening light"><svg viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg></button>
-<button class="ic" id="snd" aria-pressed="false" aria-label="Sound" title="Sound"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></svg></button>
+<button class="ic" id="snd" aria-pressed="false" aria-label="Sound" title="Sound"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="on" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path class="off" d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg></button>
 <button class="ic" id="help" aria-label="About this model" title="About this model"><svg viewBox="0 0 24 24"><path d="M9 9a3 3 0 1 1 4.2 2.7c-.9.4-1.2 1-1.2 2.1M12 17.6v.1"/><circle cx="12" cy="12" r="10"/></svg></button></div></div>
 <section class="card" id="plan" aria-label="Track plan"><h2>Track plan</h2><svg id="map" viewBox="-222 -262 464 524"></svg><p id="hint">Tap a black button to set a turnout. Tap a train to drive it.</p></section>
 <section class="card" id="cab" aria-label="Throttle">
@@ -99,7 +100,7 @@ h1,h2,.lab{font-family:"Barlow Condensed","DIN Condensed","Arial Narrow",Arial,s
 <nav id="tabs"><button data-t="cab">Drive</button><button data-t="plan">Track plan</button><button data-t="none">Hide</button></nav>
 <dialog id="info"><h1>Attic model railway</h1>
 <p>A walk-in reconstruction of an H0 (1:87) layout that runs around all four walls of an attic. It was modelled from 49 photos and a short video, and most of its surfaces (stone, gravel, grass, foliage, tiles, wood, sky) are cut from those photos.</p>
-<h2>Getting around</h2><ul><li>Drag to turn, pinch or scroll to zoom, drag with two fingers or the right mouse button to move.</li><li>The plates along the top jump to places on the layout.</li><li>Pick a train on the red throttle, then drive, follow it or ride in the cab. “Halts” makes it stop at stations.</li><li>Four plates lead underground: Hidden halt, Grotto, Spiral shaft and Hidden yard.</li><li>Keys: up and down for speed, space to stop, H for the whistle.</li></ul>
+<h2>Getting around</h2><ul><li>Drag to turn, pinch or scroll to zoom, drag with two fingers or the right mouse button to move.</li><li>The plates along the top jump to places on the layout.</li><li>Pick a train on the red throttle, then drive, follow it or ride in the cab. “Halts” makes it stop at stations.</li><li>The speaker switches the sound on: engine, wheels over the rail joints, whistle and an echo underground.</li><li>Four plates lead underground: Hidden halt, Grotto, Spiral shaft and Hidden yard.</li><li>Keys: up and down for speed, space to stop, H for the whistle.</li></ul>
 <h2>What is guesswork</h2><ul><li>Dimensions are estimated by eye, assuming H0 track and buildings.</li><li>Hidden track was not photographed. The connection under Langenburg, the helix and the ramp behind the depot are assumptions, and everything underground (halt, dripstone grotto, spiral shaft, yard) is invented.</li><li>Some signs could not be read, so the main station is just called “Bahnhof”.</li><li>Which trains run where is invented. The types follow the photos and the labels on the control desk.</li></ul>
 <h2>Graphics</h2><p><label><input type="checkbox" id="hq"> Sharper picture (needs a faster device)</label></p><p>Running at <span id="fps">…</span></p><button id="close">Close</button></dialog>
 <div id="load"><h1>Attic model railway</h1><p id="msg">Laying track…</p><div id="bar"><i></i></div></div>
