@@ -1,6 +1,6 @@
 // Parametric H0 buildings. Local origin at ground level, front faces +z, ridge runs along x.
 import { Color } from 'three';
-import { scaleOf, OPEN } from './util.js';
+import { scaleOf, OPEN, claim } from './util.js';
 const PI = Math.PI;
 export function face(k, side, w, d, fn) {
   const [x, z, r] = { f: [0, d / 2, 0], b: [0, -d / 2, PI], r: [w / 2, 0, PI / 2], l: [-w / 2, 0, -PI / 2] }[side];
@@ -59,7 +59,7 @@ export function chimney(k, x, z, y, h = 2.4, col = 0x8a4b38) { k.m('brick', col)
 export function dormer(k, x, z, y, w = 1.6, h = 1.2, mat = 'slate', col = 0x6a6e74, wl = ['plaster', 0xcfc6b4], pk = .5) { k.push(x, y, z); k.m(...wl).box(w, h, 2.4, 0, 0, -1.2); win(k, 0, .25, w * .55, h * .6, { sill: 0 }); const e = w / 2 + .2; k.m(mat, col); k.poly([[e, h - .1, .3], [e, h - .1, -2.8], [0, h + w * pk, -2.8], [0, h + w * pk, .3]]); k.poly([[-e, h - .1, -2.8], [-e, h - .1, .3], [0, h + w * pk, .3], [0, h + w * pk, -2.8]]); k.m(...wl).poly([[-w / 2, h, .01], [w / 2, h, .01], [0, h + w * pk, .01]]); k.pop(); }
 // General house. floors: [{h, wall:[mat,col], timber:n}]; openings per side per floor.
 export function house(k, o) {
-  const { w, d, rh } = o, rf = o.roof || ['tile', 0x9a4a3c]; let y = 0;
+  const { w, d, rh } = o, rf = o.roof || ['tile', 0x9a4a3c]; let y = 0; claim(k, w, d);
   k.m('stone', o.plinth ?? 0xb5a88e).box(w + .3, 4.9, d + .3, 0, -4.2, 0);
   y = .7; const base = y;
   for (const f of o.floors) {
@@ -85,16 +85,16 @@ export function house(k, o) {
   return y;
 }
 export function shed(k, w, d, h, rh, wall = 0x8a6a45, rf = ['slate', 0x6d6a68], o = {}) { // open or closed timber shed
-  k.m('stone', 0xa9a092).box(w, 3.2, d, 0, -3, 0);
+  k.m('stone', 0xa9a092).box(w, 3.2, d, 0, -3, 0); claim(k, w, d);
   if (o.open) { k.m('plain', wall); for (let i = 0; i <= (o.posts || 3); i++) for (const z of [-1, 1]) k.box(.35, h, .35, (i / (o.posts || 3) - .5) * (w - .4), .2, z * (d / 2 - .2)); if (o.back) k.m('board', wall).box(w, h, .2, 0, .2, -d / 2 + .1); }
   else { k.m('board', wall).box(w, h, d, 0, .2, 0, 'tb'); if (o.doors) face(k, 'f', w, d, () => { for (const x of o.doors) door(k, x, o.dw || 2, h * .85, o.dc || 0x5d4228, { frame: 0x5d4a35 }); }); if (o.win) face(k, o.wside || 'f', w, d, () => { for (const x of o.win) win(k, x, h * .4, .9, h * .3); }); for (const s of 'rl') face(k, s, w, d, () => { k.m('board', wall); if (!o.mono) gableTri(k, d, h + .2, rh); }); }
   if (o.mono) { const e = .6; k.m(...rf); k.poly([[-w / 2 - e, h + .2, d / 2 + e], [w / 2 + e, h + .2, d / 2 + e], [w / 2 + e, h + .2 + rh, -d / 2 - e], [-w / 2 - e, h + .2 + rh, -d / 2 - e]]); k.m('plain', 0x5b4838); k.poly([[w / 2 + e, h, d / 2 + e], [-w / 2 - e, h, d / 2 + e], [-w / 2 - e, h + rh, -d / 2 - e], [w / 2 + e, h + rh, -d / 2 - e]]); k.box(w + e * 2, .25, .1, 0, h, d / 2 + e); if (!o.open) { for (const x of [-1, 1]) k.m('board', wall).poly(x > 0 ? [[w / 2, h, d / 2], [w / 2, h, -d / 2], [w / 2, h + rh, -d / 2]] : [[-w / 2, h, -d / 2], [-w / 2, h, d / 2], [-w / 2, h + rh, -d / 2]]); k.poly([[w / 2, h, -d / 2], [-w / 2, h, -d / 2], [-w / 2, h + rh, -d / 2], [w / 2, h + rh, -d / 2]]); } }
-  else roof(k, w, d, h + .2, rh, .6, rf[0], rf[1]);
+  else roof(k, w, d, h + .34, rh, .6, rf[0], rf[1]);
 }
 export function church(k) {
-  k.m('stone', 0xc9bda2).box(17.5, 6, 11, 0, -5.4, 0);
+  k.m('stone', 0xc9bda2).box(17.5, 6, 11, 0, -5.4, 0); claim(k, 17.5, 8);
   const W = ['plaster', 0xf3efe3], q = 0xa5684a;
-  k.m(...W).box(12, 6.5, 8, 1.5, .5, 0, 'tb'); roof(k, 12, 8, 7, 5.4, .7, 'tile', 0x9c4a40);
+  k.m(...W).box(12, 6.5, 8, 1.5, .5, 0, 'tb'); k.push(1.5, 0, 0); roof(k, 12, 8, 7.14, 5.4, .7, 'tile', 0x9c4a40); k.pop();
   for (const s of 'fb') { k.push(1.5, 0, 0); face(k, s, 12, 8, () => { for (const x of [-3.6, 0, 3.6]) { win(k, x, 2.4, 1, 2.8, { frame: q }); k.m('plaster', 0xe5dfce).box(.7, 5.6, .7, x + 1.8, .5, .2); } }); k.pop(); }
   k.push(7.5, 0, 0); face(k, 'r', 0, 8, () => { k.m(...W); gableTri(k, 8, 7, 5.4); }); k.pop();
   // apse

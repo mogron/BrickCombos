@@ -1,6 +1,6 @@
 // Trees, bushes, conifers, tufts, rock outcrops, vines.
 import * as THREE from 'three';
-import { rng, noise, canvas, clamp, lerp, OPEN } from './util.js';
+import { rng, noise, canvas, clamp, lerp, OPEN, inHouse } from './util.js';
 import { photo } from './look.js';
 import { height, slope, inside, occupied, nearTrack } from './terrain.js';
 
@@ -109,6 +109,7 @@ export function along(pts, step, jit, fn) { for (let i = 0; i + 1 < pts.length; 
 // Light versions of the same trees for the wide country: few large puffs, plain needle skirts; clumps far away.
 let mL0, mN0;
 export function lowTrees(list, r) {
+  list = list.filter(t => t[4] === 'grove' || !inHouse(t[0], t[2], t[3] * .3));
   const g = new THREE.Group(), blob = (seed, n, w, y0, y1, rad) => { const q = rng(seed); return Array.from({ length: n }, (_, i) => { const a = i * 2.4 + q(), t = (i + .5) / n; return [Math.cos(a) * w * Math.sin(PI * (.2 + t * .7)), lerp(y0, y1, t), Math.sin(a) * w * Math.sin(PI * (.2 + t * .7)), rad, rad * .8]; }); }, PI = Math.PI;
   const skirts = (S, T = 5, n = 5) => { const o = new Geo(); for (const [x, z, h] of S) for (let i = 0; i < T; i++) { const y = i * .85 / T * h, w = (.27 - i * .23 / T) * (h + .15); for (let k = 0; k < n; k++) { const a = (k + i * .5) / n * 6.283, b = a + 6.283 / n, P = (t, s, dy) => V(x + Math.cos(t) * s, y + dy, z + Math.sin(t) * s), N = t => V(Math.cos(t), .75, Math.sin(t)).normalize(), c = .7 + i * .65 / T, H = 1.7 / T * h; o.quad(P(a, w, .02), P(b, w, .02), P(b, w * .12, H), P(a, w * .12, H), [N(a), N(b), N(b), N(a)], c, [0, 1, 1, 0]); } } return o.build(); };
   const defs = { tree: [crown(71, 15, blob(3, 6, .2, .22, .82, .2), .5), mL0], tree2: [crown(72, 15, blob(4, 7, .24, .2, .8, .19), .47), mL0], grove: [crown(73, 11, [[0, .5, 0, .3, .3], [.6, .4, .1, .3, .3], [-.5, .42, .35, .3, .3], [-.2, .45, -.6, .3, .3], [.45, .38, -.5, .28, .28], [.3, .4, .6, .28, .28]], .82), mL0], fir: [skirts([[0, 0, 1]]), mN0], firs: [skirts([[0, 0, 1], [.5, .2, .85], [-.4, .4, .92], [-.15, -.5, .8]], 3, 4), mN0] };
@@ -118,6 +119,7 @@ export function lowTrees(list, r) {
   return g;
 }
 export function buildNature(mRock, density = 1) {
+  { const gone = new Set(), id = t => t[0].toFixed(3) + '|' + t[2].toFixed(3); for (const n of ['tree', 'tree2', 'tree3', 'big', 'tall', 'fir', 'fir2']) items[n] = items[n].filter(t => { const hit = inHouse(t[0], t[2], t[3] * .24); if (hit) gone.add(id(t)); return !hit; }); items.trunk = items.trunk.filter(t => !gone.has(id(t))); buildNature.gone = [...gone]; }
   const grp = new THREE.Group(), leaf = foamTex(), ndl = photo.needle, gr = grassTex();
   const mk = (map, side = THREE.DoubleSide, at = .42) => { const m = new THREE.MeshStandardMaterial({ roughness: .9, map, alphaTest: at, side, vertexColors: true }); m.userData.clean = 1; m.customProgramCacheKey = () => 'leaf'; m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\nif (abs(dot(normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), normalize(vViewPosition))) < .22) discard;'); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;'); }; return m; };
   const puff = m => { const f = m.onBeforeCompile; m.customProgramCacheKey = () => 'puff'; m.onBeforeCompile = s => { f(s); s.fragmentShader = s.fragmentShader.replace(/\nif \(abs\(dot[^\n]*discard;/, ''); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 ctr; attribute vec2 off;').replace('#include <project_vertex>', `vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(ctr, 1.);

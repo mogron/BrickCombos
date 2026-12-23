@@ -109,6 +109,6 @@ async function start() {
   const size2 = () => renderer.setSize(innerWidth, innerHeight, false);
   pick(sim.trains[0]); await step(96, 'Switching on the lights…'); bakeHeights(renderer, scene, [deep, room.grp, room.up, sim.smoke.p, glow, heads, ...(dome ? [dome, life.g] : []), ...sim.trains.flatMap(t => t.cars.map(c => c.g))]); renderer.shadowMap.needsUpdate = true; frame(performance.now()); room.up.visible = true;
   $('bar').firstChild.style.width = '100%'; $('load').classList.add('off'); setTimeout(() => $('load').hidden = true, 600); if (innerWidth > 760) document.body.dataset.tab = 'cab'; [...$('tabs').children][0].setAttribute('aria-pressed', 'true'); size();
-  window.__mats = mats; window.__sim = { deep, sim, cam, ctl, renderer, scene, goTo, life, worldY, setLight, night: n => { night = nightT = n; setLight(n); }, setMode, pick, height, P, frame }; if (!q.has('shot')) renderer.setAnimationLoop(frame);
+  window.__mats = mats; window.__sim = { gone: buildNature.gone, deep, sim, cam, ctl, renderer, scene, goTo, life, worldY, setLight, night: n => { night = nightT = n; setLight(n); }, setMode, pick, height, P, frame }; if (!q.has('shot')) renderer.setAnimationLoop(frame);
 }
 start().catch(e => { console.error(e); $('msg').textContent = 'The model could not start: ' + e.message + '. It needs a browser with WebGL 2.'; });

@@ -273,3 +273,8 @@ export class Kit {
     this.b = {}; return g;
   }
 }
+
+// Footprints of all houses, so that no tree crown grows through a wall or a roof.
+const HOUSES = [];
+export function claim(k, w, d) { const e = k.M.elements; HOUSES.push([e[12], e[14], e[0], e[2], w / 2, d / 2]); } // e[0], e[2]: cosine and minus sine of the turn
+export function inHouse(x, z, r) { for (const [hx, hz, c, s, w, d] of HOUSES) { const a = x - hx, b = z - hz; if (a * a + b * b > 1600) continue; const u = Math.max(0, Math.abs(a * c + b * s) - w), v = Math.max(0, Math.abs(-a * s + b * c) - d); if (u * u + v * v < r * r) return true; } return false; }
