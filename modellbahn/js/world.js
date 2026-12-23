@@ -55,7 +55,7 @@ function raw(x, z) {
   const room = inRoom(x, z), nat = room ? .4 + (fbm(x, z, .03) - .5) * 2.4 : land(x, z); let h = sw ? lerp(sh / sw, nat, room ? smooth(1, 30, d) : smooth(2, 85, d)) : nat;
   for (const [a, b, s, y] of [[...FAIR, .5], [...PITCH, .6]]) { const q = Math.hypot(x - a, z - b); if (q < s * 1.35) h = lerp(y, h, smooth(s, s * 1.35, q)); }
   if (d > 4 && !clearing(x, z, 0)) h += (noise(x * .11, z * .11) - .5) * 1.6 * smooth(4, 20, d);
-  if (x > -140 && x < -58 && z > 140) h = Math.min(h, -.6 + Math.max(0, Math.abs(z - 168) - 7) * 1.4); // clear way for the ramp below Langenburg
+  if (x > -140 && x < -58 && z > 140) h = Math.min(h, -.6 + Math.max(0, 161 - z, z - 215) * 1.4); // clear way for the ramp below Langenburg
   if (room) { h = lerp(-10, h, smooth(.8, 1.14, lakeR(x, z))); for (let i = 0; i + 1 < BROOK.length; i++) { const [q, t] = segD(x, z, BROOK[i], BROOK[i + 1]); if (q < 8) h = Math.min(h, lerp(BROOK[i][2], BROOK[i + 1][2], t) - 1.3 + Math.max(0, q - 1.6) * .8); } }
   else { const q = lineD(x, z, RIVER); if (q < 34) h = Math.min(h, lerp(-8, 2 + (q - 24) * .6, smooth(8, 25, q))); }
   return h;
@@ -120,9 +120,9 @@ function groundMat([map, sp], E) {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 wp, wn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nwp = position; wn = normal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D sp, tG, tV, tA, tS, tR; varying vec3 wp, wn;' + TRI).replace('#include <map_fragment>', `#include <map_fragment>
       { vec3 w = texture2D(sp, vMapUv).rgb; float g = clamp(1. - w.r - w.g - w.b, 0., 1.); vec3 n = normalize(wn); vec2 q = wp.xz; vec3 tw = triW(n);
-        vec3 dt = (tri(tG, wp, tw, .09) * g + tri(tV, wp, tw, .125) * w.r + texture2D(tA, q * .1).rgb * w.g + texture2D(tS, q * .13).rgb * w.b) / (max(g + w.r + w.g + w.b, .2) * .42);
+        vec3 dt = (tri(tG, wp, tw, .09) * g + tri(tV, wp, tw, .125) * w.r + texture2D(tA, q * .1).rgb * w.g + mix(vec3(dot(texture2D(tS, q * .13).rgb, vec3(.6, .3, .1))), texture2D(tS, q * .13).rgb, .25) * w.b) / (max(g + w.r + w.g + w.b, .2) * .42);
         vec3 big = tri(tG, wp, tw, .017) / .42, huge = tri(tG, wp.zyx, tw.zyx, .0031) / .42; diffuseColor.rgb *= dt * mix(vec3(1.), big, .4 * g + .1) * mix(vec3(1.), huge, .35 * g);
-        vec3 rk = (abs(n.x) > abs(n.z) ? texture2D(tR, wp.zy * .077).rgb : texture2D(tR, wp.xy * .077).rgb) / .42 * vec3(.33, .30, .235); diffuseColor.rgb = mix(diffuseColor.rgb, rk, smoothstep(.66, .46, n.y) * step(w.r + w.g, .5)); }`); };
+        vec3 rk = (abs(n.x) > abs(n.z) ? texture2D(tR, wp.zy * .077).rgb : texture2D(tR, wp.xy * .077).rgb) / .42 * vec3(.33, .30, .235); diffuseColor.rgb = mix(diffuseColor.rgb, rk, smoothstep(.66, .46, n.y) * max(step(w.r + w.g, .5), smoothstep(.6, .42, n.y))); }`); };
   return m;
 }
 function sheet(g, mat, hole, chunks) {
@@ -177,7 +177,7 @@ function bridge(k, L, w, y, spans) { // stone arches along a straight line
   for (let i = 0; i < spans; i++) { const x = (i + .5) * s - len / 2, r = s / 2 - 1; for (const q of [-1, 1]) for (let j = 0; j < 10; j++) { const t0 = PI * j / 10, t1 = PI * (j + 1) / 10, f = Math.min(1, (y - 1 + 3) / r), P = [[x + Math.cos(t0) * r, -3 + Math.sin(t0) * r * f], [x + Math.cos(t1) * r, -3 + Math.sin(t1) * r * f]], z = q * (w / 2 + .6), quad = [[P[0][0], P[0][1], z], [P[0][0], y, z], [P[1][0], y, z], [P[1][0], P[1][1], z]]; k.m('stone', S).poly(q > 0 ? quad : quad.reverse()); if (q > 0) k.poly([[P[0][0], P[0][1], z], [P[1][0], P[1][1], z], [P[1][0], P[1][1], -z], [P[0][0], P[0][1], -z]], null, true); } }
   for (let i = 0; i <= spans; i++) k.m('stone', S).box(2, y + 9, w + 1.6, i * s - len / 2, -9, 0).box(1.4, 6, w + 4, i * s - len / 2, -9, 0); k.pop();
 }
-export function boatAt(k, x, z, a, c, sail) { k.push(x, LAKE.y - .1, z, a); k.m('gloss', c); const rib = u => { const w = Math.sin(clamp((u + 1.05) / 2.05, 0, 1) * PI * .93) * 1; return [[u * 3, 1, -w], [u * 3, .05, -w * .6], [u * 3, .05, w * .6], [u * 3, 1, w]]; }; for (let i = -5; i < 5; i++) { const p = rib(i / 5), q = rib((i + 1) / 5); for (let j = 0; j < 3; j++) k.poly([p[j], q[j], q[j + 1], p[j + 1]], null, true); } k.m('plank', 0xa98a5c).box(.6, .1, 1.7, -.8, .65, 0).box(.6, .1, 1.7, .9, .65, 0); if (sail) { k.m('plain', 0x8a6a42).cyl(.09, .06, 9, .4, .3, 0, 6); k.m('plain', 0xf4f0e4).poly([[.2, 1.6, .05], [-2.8, 1.7, .5], [.3, 9, .05]], null, true).poly([[.6, 1.6, .05], [2.8, 1.3, .3], [.5, 8, .05]], null, true); } k.pop(); }
+export function boatAt(k, x, z, a, c, sail) { k.push(x, LAKE.y + .12, z, a); k.m('plank', 0x8a6e48).poly([[-2.75, .18, -.25], [-1.6, .18, .6], [1.4, .18, .6], [2.6, .18, .15], [2.6, .18, -.15], [1.4, .18, -.6], [-1.6, .18, -.6]], null, true); k.m('gloss', c); const rib = u => { const w = Math.sin(clamp((u + 1.05) / 2.05, 0, 1) * PI * .93) * 1; return [[u * 3, 1, -w], [u * 3, .05, -w * .6], [u * 3, .05, w * .6], [u * 3, 1, w]]; }; for (let i = -5; i < 5; i++) { const p = rib(i / 5), q = rib((i + 1) / 5); for (let j = 0; j < 3; j++) k.poly([p[j], q[j], q[j + 1], p[j + 1]], null, true); } k.m('plank', 0xa98a5c).box(.6, .1, 1.7, -.8, .65, 0).box(.6, .1, 1.7, .9, .65, 0); if (sail) { k.m('plain', 0x8a6a42).cyl(.09, .06, 9, .4, .3, 0, 6); k.m('plain', 0xf4f0e4).poly([[.2, 1.6, .05], [-2.8, 1.7, .5], [.3, 9, .05]], null, true).poly([[.6, 1.6, .05], [2.8, 1.3, .3], [.5, 8, .05]], null, true); } k.pop(); }
 function details() {
   const boat = (...a) => boatAt(k, ...a);
   const k = new Kit(77), Y = worldY; bridge(k, [[-352, -37.6], [-292, -43.4]], 6.4, 2.4, 4); 
@@ -196,7 +196,7 @@ function details() {
   for (const [x, z, a] of [[70, 46, 0], [67, 50, 1], [64, 40, 2]]) B.parasol(k, x, Y(x, z), z, pick([0xc8442e, 0x2f5a8a, 0xd8a83a]));
   // pastures: cattle, sheep, hay; hedges and trees between fields
   for (const f of FIELDS) { if (Math.hypot(f.x, f.z) > 560 || Math.hypot(f.x + 20, f.z - 122) < 14) continue; const rnd = () => { const u = R(), v = R(), l = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)]; return l(l(f.q[0], f.q[1], u), l(f.q[3], f.q[2], u), v); };
-    if (f.kind < .16) for (let i = 0; i < 7; i++) { const [x, z] = rnd(); B.animal(k, x, Y(x, z), z, R() * 6, pick([0x8a5a34, 0x2a2622, 0xe4dccb, 0x9a6a40])); } else if (f.kind < .34) for (let i = 0; i < 9; i++) { const [x, z] = rnd(); k.m('plain', 0xc8b060).lathe([[1, -.1], [1.1, .8], [.7, 1.7], [0, 2.3]], 7, x, Y(x, z), z); }
+    if (f.kind < .16) for (let i = 0; i < 7; i++) { const [x, z] = rnd(); B.animal(k, x, Y(x, z), z, R() * 6, pick([0x8a5a34, 0x2a2622, 0xe4dccb, 0x9a6a40])); } else if (f.kind < .34) for (let i = 0; i < 9; i++) { const [x, z] = rnd(); if (nearRoad(x, z, 4.5)) continue; k.m('plain', 0xc8b060).lathe([[1, -.1], [1.1, .8], [.7, 1.7], [0, 2.3]], 7, x, Y(x, z), z); }
     for (let e = 0; e < 4; e++) { if (R() < .45) continue; const a = f.q[e], b = f.q[(e + 1) % 4], n = Math.hypot(b[0] - a[0], b[1] - a[1]) / 3.4; for (let i = 0; i < n; i++) { const t = (i + R() * .6) / n, x = lerp(a[0], b[0], t), z = lerp(a[1], b[1], t); if (R() < .85) shrubs.push([x, z, 3 + R() * 1.6]); if (R() < .07) shrubs.push([x, z, 9 + R() * 4]); } } }
   return k.build();
 }

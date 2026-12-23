@@ -105,7 +105,7 @@ export function church(k) {
   for (const s of 'fbrl') face(k, s, 5.4, 5.4, () => { win(k, 0, 6.2, .7, 1.8, { frame: q }); if (s !== 'r') win(k, 0, 10.4, .7, 1.4, { frame: q }); });
   k.m('plaster', 0xe9dcc0).box(6, 4.6, 6, 0, 14.2, 0); for (const s of 'fbrl') face(k, s, 6, 6, () => { timber(k, 6, 14.2, 18.8, 4, 0x6b4630, { diag: [[0, -1], [3, 1]] }); k.m('black', 0x241a14); for (const x of [-.75, .75]) k.poly([[x - .5, 16, .17], [x + .5, 16, .17], [x + .5, 17.8, .17], [x - .5, 17.8, .17]]); });
   face(k, 'l', 6, 6, () => clock(k)); face(k, 'f', 6, 6, () => clock(k)); face(k, 'b', 6, 6, () => clock(k));
-  k.m('tile', 0xb23c30).lathe([[4.4, 18.6], [2.7, 20.6], [1.4, 26], [0, 34]], 8); k.m('plain', 0xd9b24a).box(.12, 2, .12, 0, 33.6, 0).box(.9, .12, .12, 0, 34.8, 0);
+  k.m('plank', 0x4a3324).lathe([[0, 18.78], [4.4, 18.6]], 8); k.m('tile', 0xb23c30).lathe([[4.4, 18.6], [2.7, 20.6], [1.4, 26], [0, 34]], 8); k.m('plain', 0xd9b24a).box(.12, 2, .12, 0, 33.6, 0).box(.9, .12, .12, 0, 34.8, 0);
   face(k, 'l', 5.4, 5.4, () => door(k, 0, 1.5, 3, 0x6b4028)); k.pop();
 }
 function clock(k) { k.m('plain', 0x2f5fa0); const p = []; for (let i = 0; i < 12; i++) p.push([Math.cos(i * PI / 6) * .95, 14.9 + Math.sin(i * PI / 6) * .95, .2]); k.poly(p); k.m('plain', 0xf5e9c0); k.bar([0, 14.9, .24], [0, 15.6, .24], .1); k.bar([0, 14.9, .24], [.45, 14.7, .24], .12); }
@@ -118,8 +118,8 @@ export function roundhouse(k, cx, cz, a0, n, step, r0 = 44, r1 = 74) {
     k.m(...W); k.poly([P(r0, b, 8.6), P(r0, a, 8.6), P(r0, a, hi), P(r0, b, hi)]); k.poly([P(r0, a + g, 0), P(r0, a, 0), P(r0, a, 8.6), P(r0, a + g, 8.6)]); k.poly([P(r0, b, 0), P(r0, b - g, 0), P(r0, b - g, 8.6), P(r0, b, 8.6)]);
     k.m('black', 0x0b0a09).poly([P(r0 + 9, b, 0), P(r0 + 9, a, 0), P(r0 + 9, a, 9), P(r0 + 9, b, 9)]);
     k.m('plank', 0x4c3626); for (const [q, s] of [[a + g, -1], [b - g, 1]]) { const p = P(r0, q, 0), t = P(r0 - 5, q + s * .035, 0); k.poly([p, t, [t[0], 8.4, t[2]], [p[0], 8.4, p[2]]], null, true); }
-    k.m(...W).poly([P(r1, a, 0), P(r1, b, 0), P(r1, b, ho), P(r1, a, ho)]);
-    k.m(...S).poly([P(r0 - 1.4, b, hi - .5), P(r0 - 1.4, a, hi - .5), P(rr, a, hr), P(rr, b, hr)]); k.poly([P(r1 + 1, a, ho - .4), P(r1 + 1, b, ho - .4), P(rr, b, hr), P(rr, a, hr)]);
+    k.m(...W).poly([P(r1, b, 0), P(r1, a, 0), P(r1, a, ho), P(r1, b, ho)]);
+    k.m(...S).poly([P(r0 - 1.4, b, hi - .5), P(r0 - 1.4, a, hi - .5), P(rr, a, hr), P(rr, b, hr)]); k.poly([P(r1 + 1, b, ho - .4), P(r1 + 1, a, ho - .4), P(rr, a, hr), P(rr, b, hr)]);
     k.m('plain', 0x55504a).poly([P(r0 - 1.4, a, hi - .6), P(r0 - 1.4, b, hi - .6), P(rr, b, hr - .3), P(rr, a, hr - .3)]);
     for (const [r, y] of [[r0 + 5, 16.8], [rr + 8, 16.6]]) { const p = P(r, m, y); k.push(p[0], y, p[2], -m); k.m('plank', 0x3a3734).box(2.8, 2.6, 2.4, 0, -1, 0); k.m('plain', 0x1c1b1a); for (const e of [-1, 1]) for (let q = 0; q < 4; q++) k.box(2.5, .12, .06, 0, -.2 + q * .42, e * 1.22); k.m('slate', 0x2b2826).loft([[-2.3, 1.5], [-2.3, 1.62], [2.3, 1.62], [2.3, 1.5]].map(([x, y]) => [[x, y, -2], [x, y + 1, 0], [x, y, 2]]), 0); k.pop(); }
     k.push(...P(r1, m, 0), PI - m); for (const x of [-3, 3]) win(k, x, 3, 2, 3.6, { frame: 0xd8cfc0 }); k.pop();
