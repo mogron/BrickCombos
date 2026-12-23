@@ -57,8 +57,8 @@ export function computeHeights(paths) {
     const [h, w] = solve(x, z), k = 1 / (1 + w * .8);
     H[j * NX + i] = h + ((noise(x * .9 + 9, z * .9) - .5) * 5 + (noise(x * 3, z * 3 + 60) - .5) * 1.6) * k;
   }
- // Vineyard: six level terraces behind their walls.
-  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const x = X0 + i * G, z = Z0 + j * G; if (x < 25 || x > 88 || z > -207 || z < -236) continue; const r = Math.max(0, Math.min(6, Math.floor((-210 - z) / 3.95) + 1)), w = clamp(Math.min(x - 25, 88 - x) / 3.5, 0, 1); H[j * NX + i] = lerp(H[j * NX + i], 14.4 + r * 3.2, w); }
+ // Vineyard: six gently sloping terraces behind low walls, and the bare plot at the top right.
+  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const x = X0 + i * G, z = Z0 + j * G; if (x < 25 || x > 88 || z > -207 || z < -236) continue; const u = (-210 - z) / 3.95, r = Math.max(0, Math.min(6, Math.floor(u) + 1)), w = clamp(Math.min(x - 25, 88 - x) / 3.5, 0, 1); H[j * NX + i] = lerp(H[j * NX + i], x > 65.6 && u > 4 ? lerp(28.7, 33.6, clamp((u - 4) / 2, 0, 1)) : 14.4 + r * 3.2 - (r && r < 6 ? 1.75 * (1 - Math.min(1, (u - Math.floor(u)) * 1.15)) : 0), w); }
   // Round off the steep banks so that the sheet does not break into spikes.
   for (let pass = 0; pass < 3; pass++) { const O = H.slice(); for (let j = 1; j < NZ - 1; j++) for (let i = 1; i < NX - 1; i++) { const q = j * NX + i, x = X0 + i * G, z = Z0 + j * G; if ((x < -80 && z < 199) || (x > 25 && x < 88 && z < -205 && z > -236) || occupied(x, z, 1)) continue; const g = Math.max(Math.abs(O[q + 1] - O[q - 1]), Math.abs(O[q + NX] - O[q - NX])) / (2 * G); if (g > .7) H[q] = lerp(O[q], (O[q + 1] + O[q - 1] + O[q + NX] + O[q - NX] + O[q + NX + 1] + O[q - NX - 1] + O[q + NX - 1] + O[q - NX + 1]) / 8, Math.min(1, g - .4)); } }
   // Enough hill over every bore, and none of it hanging into the clear space in front of a portal.

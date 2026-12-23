@@ -65,10 +65,11 @@ export function buildScenery(k, P, dyn) {
   // vineyard terraces
   for (let c = 0; c < 3; c++) for (let r = 0; r < 6; r++) {
     const x0 = 29 + c * 18.4, x1 = x0 + 17, z = -209.2 - r * 3.95; if (c === 2 && r === 5) continue;
-    wall(k, [[x1, z], [x0, z]].reverse(), (x, q) => height(x, q + .5) - 2.4, (x, q) => height(x, q - 2.6) + .1, { mat: 'stone', col: 0xe9e4d4, th: .5, cap: 0xf0ece0 });
-    road('soil', 3.4, [[x0, z - 1.9], [x1, z - 1.9]], 2); for (const o of r > 3 && c < 2 ? [.8, 2.2] : [1.5]) along([[x0 + .7, z - o], [x1 - .7, z - o]], 1.05, .1, (x, q, t) => { const y = height(x, q), h = 1.5 + t() * .5; vine(x, q, h, r > 3 && c < 2 ? 'olive' : 'vine', y); k.m('plain', 0x4a3626).box(.09, h + .3, .09, x, y - .1, q); }); k.m('plain', 0x6a6258).bar([x0 + .4, height(x0 + .4, z - 1.5) + 1.2, z - 1.5], [x1 - .4, height(x1 - .4, z - 1.5) + 1.2, z - 1.5], .03);
+    wall(k, [[x0, z], [x1, z]], (x, q) => height(x, q + .5) - 2.4, (x, q) => height(x, q - 1.2) + .15, { mat: 'stone', col: 0xd6ccb4, th: .4, cap: 0xc9bfa6 });
+    if (c === 2 && r === 4) { area('soil', [[x0 - .4, z - .5], [x1 + .4, z - .5], [x1 + .4, z - 8.4], [x0 - .4, z - 8.4]]); continue; }
+    road('soil', 3.9, [[x0, z - 1.9], [x1, z - 1.9]], 2); const old = r > 3; for (const o of old ? [1, 2, 3.1] : [1.35, 2.1]) along([[x0 + .5, z - o], [x1 - .5, z - o]], old ? .85 : 1.0, .12, (x, q, t) => { const y = height(x, q), h = (old ? 2.1 : o < 2 ? 1.75 : 1.4) + t() * .5; vine(x, q, h, old ? 'olive' : 'vine', y); if (o < 2) k.m('plain', 0x4a3626).box(.09, h + .3, .09, x, y - .1, q); }); k.m('plain', 0x6a6258).bar([x0 + .4, height(x0 + .4, z - 1.5) + 1.2, z - 1.5], [x1 - .4, height(x1 - .4, z - 1.5) + 1.2, z - 1.5], .03);
   }
-  for (const x of [46.8, 65.2]) for (let i = 0; i < 26; i++) { const z = -209 - i * .95; k.m('stone', 0xd9cfb6).box(1, .35, .9, x, height(x, z) - .1, z); }
+  for (const x of [46.8, 65.2]) for (let i = 0; i < 26; i++) { const z = -209 - i * .95; k.m('rough', 0x7a5236).box(1, .35, .9, x, height(x, z) - .1, z); }
   men([[52, -211, 0], [40, -216, 1], [70, -221, 2]]); at(74, -205.5, .1, () => { V.cart(k, ['plain', 0x8a5a30]); B.animal(k, 5.6, 0, 0, PI / 2, 0x6a4024, 1, { horse: 1 }); }, 0, 0);
   // siding, ramp, pens
   parkRow(k, P.V3, 44, [V.wagon('box', { col: 0x7a3a2c, L: 10.5 }), V.wagon('box', { col: 0x4c2822, L: 10.5 }), V.wagon('box', { col: 0x7a3a2c, L: 10.5 })]);

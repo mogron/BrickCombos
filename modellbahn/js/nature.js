@@ -82,7 +82,7 @@ export function fir(x, z, h = 10, y = height(x, z)) { skip = nearTrack(x, z, h *
 export function pine(x, z, h = 12, y = height(x, z)) { skip = nearTrack(x, z, h * .24, y, y + h); // shaggy dark columnar trees of the skyline
   put('tall', x, y + h * .02, z, h * (.62 + R() * .2), h, tone(pick(PAL.pine), .4)); put('trunk', x, y - .5, z, h * .025, h * .6, new THREE.Color(0x4a3828));
 }
-export function vine(x, z, h, pal, y) { skip = false; put(R() < .5 ? 'bush' : 'bush2', x, y + h * .22, z, 1.25, h * .8, tone(pick(PAL[pal]), .4)); }
+export function vine(x, z, h, pal, y) { skip = false; put(R() < .5 ? 'bush' : 'bush2', x, y + h * .22, z, 1.45, h * .85, tone(pick(PAL[pal]), .4)); }
 export function bush(x, z, s = 3, pal = 'leaf', y = height(x, z)) { skip = nearTrack(x, z, s * .76, y - s * .1, y + s); put(R() < .5 ? 'bush' : 'bush2', x, y - s * .12, z, s, s * (.7 + R() * .3), tone(pick(PAL[pal]))); }
 export function rock(x, z, w = 9, h = 5, ry = 0, y = height(x, z)) { skip = nearTrack(x, z, w * .56, y - h * .3, y + h); put(R() < .5 ? 'rock' : 'rock2', x, y - h * .22, z, w / 2, h * 1.15, tone(0xc9c0ab, .2), ry + (R() - .5) * .3); }
 export function grass(x, z, s, col, y = height(x, z)) { skip = nearTrack(x, z, s * .3 - .5, y, y + s); put('tuft', x, y, z, s * 1.2, s, tone(col).multiplyScalar(.62)); }
