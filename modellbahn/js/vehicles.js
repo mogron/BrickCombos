@@ -17,13 +17,13 @@ export function wheel(k, x, r, z0 = .82, o = {}) { // one axle
 }
 const wheelsStatic = (k, xs, r = .5, c) => xs.forEach(x => wheel(k, x, r, .82, { col: c }));
 function bogie(k, x, r = .5, w = 1.5, col = FR) { wheelsStatic(k, [x - w, x + w], r); for (const s of [-1, 1]) { k.m('plain', col).box(w * 2 + 1.1, .34, .16, x, .62, s * 1.12); for (const q of [-w, w]) k.box(.5, .5, .2, x + q, .36, s * 1.15); k.box(.7, .4, .2, x, .34, s * 1.15); } }
-const lamp3 = (k, x, y0 = 1.75, yt = 4.1) => { const f = x > 0 ? 1 : -1; for (const [y, z] of [[y0, -1], [y0, 1], [yt, 0]]) { k.m('plain', 0x222224).box(.3, .4, .36, x - f * .1, y - .2, z); k.m('lamp', 0xfff4dc).hcyl(.15, .08, x + f * .08, y, z, 8); } };
+const lamp3 = (k, X, y0 = 1.75, yt = 4.1, xt = X) => { const f = X > 0 ? 1 : -1; for (const [y, z] of [[y0, -1], [y0, 1], [yt, 0]]) { const x = z ? X : xt; k.m('plain', 0x222224).box(.3, .4, .36, x - f * .1, y - .2, z); k.m('lamp', 0xfff4dc).hcyl(.15, .08, x + f * .08, y, z, 8); } };
 
 // ---- steam -----------------------------------------------------------------
 export function steam(o) {
   const { L, r, xs, lead = [], trail = [], tank, tender } = o, bR = o.bR || .98, bY = o.bY || 3.35, x1 = L / 2 - 1.3, cabL = o.cabL || 2.6, bunk = tank ? (o.bunk || 1.9) : 0, cabB = -L / 2 + .7 + bunk, bx0 = cabB + cabL, blen = x1 - bx0;
   return {
-    kind: 'steam', len: L, piv: [Math.max(...xs, ...(lead.length ? [lead[0]] : [])) - .5, Math.min(...xs, ...(trail.length ? [trail[0]] : [])) + .5], drivers: xs, r, chim: [x1 - 1.2, bY + bR + 1, 0], lamps: [[L / 2 - .4, 1.75, 1], [L / 2 - .4, 1.75, -1], [L / 2 - .4, 4.3, 0]], cyl: x1 - (o.cylx || .9), main: xs[o.mainIx ?? 1],
+    kind: 'steam', len: L, piv: [Math.max(...xs, ...(lead.length ? [lead[0]] : [])) - .5, Math.min(...xs, ...(trail.length ? [trail[0]] : [])) + .5], drivers: xs, r, chim: [x1 - 1.2, bY + bR + 1, 0], lamps: [[L / 2 - .4, 1.75, 1], [L / 2 - .4, 1.75, -1], [x1 + .3, bY + bR * .86, 0]], cyl: x1 - (o.cylx || .9), main: xs[o.mainIx ?? 1],
     draw(k) {
       const w0 = k.snap(); k.j = .03; k.m('plain', RED).box(L - 1.2, .55, 1.25, 0, .95, 0); buffers(k, L, RED);
       wheelsStatic(k, lead, .5, RED); wheelsStatic(k, trail, .55, RED);
@@ -52,7 +52,7 @@ export function steam(o) {
         k.m('plain', 0x8a4a30).bar([bx0 + .1, 1.62, s * 1.36], [cx - 1, 1.62, s * 1.36], .06); k.m('plain', 0x3a332e); for (const x of xs) k.box(.1, r * .9, .2, x + r * 1.06, r * .55, s * .86); k.bar([-L / 2 + .55, 1.2, s * .45], [-L / 2 + .15, .6, s * .4], .07); k.bar([L / 2 - .55, 1.2, s * .45], [L / 2 - .15, .6, s * .4], .07);
         k.m('gloss', BLK); for (let i = 0; i < 4; i++) k.lathe([[.09, 0], [.09, .05], [0, .07]], 8, bx0 + .5 + i * .55, bY + bR * .86, s * bR * .5); }
       k.m('gloss', 0x2c2824).box(1.1, .1, 1, cabB + cabL * .5, cy + ch + .42, 0); k.m('chrome', 0xb59a55).lathe([[.07, 0], [.07, .3], [0, .34]], 8, bx0 + .35, bY + bR, .3);
-      lamp3(k, L / 2 - .45, 1.75, bY + .95); k.wash(w0, { amt: .22, dust: .3, dy: 1.4, scale: 1.5 });
+      lamp3(k, L / 2 - .45, 1.75, bY + bR * .86, x1 + .22); k.m('plain', 0x222224).box(.5, .12, .3, x1 + .05, bY + bR * .86 - .3, 0); k.wash(w0, { amt: .22, dust: .3, dy: 1.4, scale: 1.5 });
     },
     axle(k, i) { wheel(k, 0, r, .82, { spokes: r > .85 ? 12 : 10, col: 0xb12a20 }); },
     rods(k) { for (const s of [-1, 1]) { k.m('chrome', 0xc4c0b8); for (let i = 0; i + 1 < xs.length; i++) k.bar([xs[i], 0, s * 1.2], [xs[i + 1], 0, s * 1.2], .08, .2); for (const x of xs) k.zcyl(.17, .14, x, 0, s * 1.2, 8); } },

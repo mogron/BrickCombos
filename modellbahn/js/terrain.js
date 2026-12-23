@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Kit, noise, clamp, lerp, smooth, canvas, rng, OPEN } from './util.js';
 import { photo } from './look.js';
-import { POLY, DPOLY, GUIDES, offGround, tunnels, soffit } from './layout.js';
+import { HILL_ROAD, VILLAGE_ROAD, FILL, POLY, DPOLY, GUIDES, offGround, tunnels, soffit } from './layout.js';
 
 const X0 = -216, Z0 = -256, X1 = 237, Z1 = 256, G = 1.5, NX = Math.round((X1 - X0) / G) + 1, NZ = Math.round((Z1 - Z0) / G) + 1;
 const H = new Float32Array(NX * NZ);
@@ -63,7 +63,13 @@ export function computeHeights(paths) {
   for (let pass = 0; pass < 3; pass++) { const O = H.slice(); for (let j = 1; j < NZ - 1; j++) for (let i = 1; i < NX - 1; i++) { const q = j * NX + i, x = X0 + i * G, z = Z0 + j * G; if ((x < -80 && z < 199) || (x > 25 && x < 88 && z < -205 && z > -236) || occupied(x, z, 1)) continue; const g = Math.max(Math.abs(O[q + 1] - O[q - 1]), Math.abs(O[q + NX] - O[q - NX])) / (2 * G); if (g > .7) H[q] = lerp(O[q], (O[q + 1] + O[q - 1] + O[q + NX] + O[q - NX] + O[q + NX + 1] + O[q - NX - 1] + O[q + NX - 1] + O[q - NX + 1]) / 8, Math.min(1, g - .4)); } }
   // Enough hill over every bore, and none of it hanging into the clear space in front of a portal.
   for (const t of bores) for (let s = t.s0 + 1.4; s <= t.s1 - 1.4; s += 1) { const q = t.p.at(s); if (q[0] < -80 && q[2] < 200) continue; for (let i = Math.ceil((q[0] - 8 - X0) / G); i <= (q[0] + 8 - X0) / G; i++) for (let j = Math.ceil((q[2] - 8 - Z0) / G); j <= (q[2] + 8 - Z0) / G; j++) { if (i < 0 || j < 0 || i >= NX || j >= NZ) continue; const x = X0 + i * G, z = Z0 + j * G, d = Math.hypot(x - q[0], z - q[2]); if (d > 8 || occupied(x, z, 1)) continue; const h = q[1] + t.oh + 1.3 - Math.max(0, d - 3.6) * 2.2; if (H[j * NX + i] < h) H[j * NX + i] = h; } }
-  for (const t of bores) for (const [m, s, e] of [[t.m0, t.s0, -1], [t.m1, t.s1, 1]]) if (m && !t.flat && !(e < 0 ? t.flat0 : t.flat1)) for (let u = .2; u < 9; u += .7) { const q = t.p.at(clamp(s + e * u, 0, t.p.len)), d = t.p.dir(s), c = t.p.at(s); for (let i = Math.ceil((q[0] - 5 - X0) / G); i <= (q[0] + 5 - X0) / G; i++) for (let j = Math.ceil((q[2] - 5 - Z0) / G); j <= (q[2] + 5 - Z0) / G; j++) { const x = X0 + i * G, z = Z0 + j * G, l = Math.hypot(x - q[0], z - q[2]); if (l > 5 || i < 0 || j < 0 || i >= NX || j >= NZ || ((x - c[0]) * d[0] + (z - c[2]) * d[1]) * e < -.2) continue; const h = q[1] + Math.max(0, l - 3.3) * 1.6; if (H[j * NX + i] > h) H[j * NX + i] = h; } }
+  for (const t of bores) for (const [m, s, e] of [[t.m0, t.s0, -1], [t.m1, t.s1, 1]]) if (m && !t.flat && !(e < 0 ? t.flat0 : t.flat1)) for (let u = .2; u < 9; u += .7) { const q = t.p.at(clamp(s + e * u, 0, t.p.len)), d = t.p.dir(s), c = t.p.at(s); for (let i = Math.ceil((q[0] - 5 - X0) / G); i <= (q[0] + 5 - X0) / G; i++) for (let j = Math.ceil((q[2] - 5 - Z0) / G); j <= (q[2] + 5 - Z0) / G; j++) { const x = X0 + i * G, z = Z0 + j * G, l = Math.hypot(x - q[0], z - q[2]); if (l > 5 || i < 0 || j < 0 || i >= NX || j >= NZ || ((x - c[0]) * d[0] + (z - c[2]) * d[1]) * e < (l < 3.3 ? -1.3 : -.2)) continue; const h = q[1] + Math.max(0, l - 3.3) * 1.6; if (H[j * NX + i] > h) H[j * NX + i] = h; } }
+  // Ground right up to the retaining walls, so that none of them stands free.
+  const at = (x0, x1, z0, z1, fn) => { for (let j = Math.max(0, Math.ceil((z0 - Z0) / G)); j <= Math.min(NZ - 1, (z1 - Z0) / G); j++) for (let i = Math.max(0, Math.ceil((x0 - X0) / G)); i <= Math.min(NX - 1, (x1 - X0) / G); i++) { const x = X0 + i * G, z = Z0 + j * G; if (!occupied(x, z, 1)) fn(j * NX + i, x, z); } };
+  for (const [a, b, n, d, h] of FILL) at(Math.min(a[0], b[0]), Math.max(a[0], b[0]) + n[0] * d, Math.min(a[1], b[1]), Math.max(a[1], b[1]) + n[1] * d, q => { H[q] = Math.max(H[q], h); });
+  at(184, 197.6, 60, 112, q => { H[q] = Math.min(H[q], .1); }); // level yard behind the warehouse
+  // Climbing roads lie level from side to side.
+  for (const L of [HILL_ROAD, VILLAGE_ROAD]) at(-216, 237, -256, 256, (q, x, z) => { let m = 1e9, h = 0; for (let i = 0; i + 1 < L.length; i++) { const [d, t] = segNear(x, z, L[i], L[i + 1]); if (d < m) { m = d; h = lerp(L[i][2], L[i + 1][2], t); } } if (m < 4.6) H[q] = lerp(h, H[q], clamp((m - 3) / 1.6, 0, 1)); });
 }
 
 // ------------------------------------------------------------------ ground paint
@@ -88,6 +94,7 @@ export function paintClasses() {
   for (let j = 0; j < OH; j++) for (let i = 0; i < OW; i++) { const k = (clamp(i * sx | 0, 0, MW - 1) + clamp(j * sz | 0, 0, MH - 1) * MW) * 4, v = cls[k] + cls[k + 1] + cls[k + 2]; if (v > 90) { const sf = cls[k + 1] > 120 && cls[k + 2] > 120 || cls[k + 2] > 90 && cls[k] < 60; occ[i + j * OW] |= sf ? 16 : cls[k] > 120 && cls[k + 2] > 120 ? 8 : 2; } }
 
 }
+let outer = null; export const setOuter = f => (outer = f);
 export function buildTerrain(paths, hq) {
   const SL = new Float32Array(NX * NZ); for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) SL[j * NX + i] = slope(X0 + i * G, Z0 + j * G);
   const c = canvas(TW, TH), cg = c.getContext('2d'), im = cg.createImageData(TW, TH), d = im.data, WT = TW / 2, sp = new Uint8Array(WT * TH / 2 * 4);
@@ -118,8 +125,8 @@ export function buildTerrain(paths, hq) {
   const fd = new Uint8Array(256 * 256 * 4), R = rng(4); for (let i = 0; i < fd.length; i += 4) { fd[i] = R() * 255; fd[i + 1] = R() * 255; fd[i + 3] = 255; }
   const ft = new THREE.DataTexture(fd, 256, 256); ft.wrapS = ft.wrapT = THREE.RepeatWrapping; ft.magFilter = THREE.LinearFilter; ft.minFilter = THREE.LinearMipmapLinearFilter; ft.generateMipmaps = true; ft.needsUpdate = true;
   // Where the sheet has to open for a bore: lowest and highest cut level per texel.
-  const cd = new Uint8Array(WT * TH / 2 * 4), enc = v => clamp(Math.round((v + 3) / 48 * 255), 0, 255);
-  for (const t of bores) for (let s = t.s0 - 2.2 * t.m0; s <= t.s1 + 2.2 * t.m1; s += .2) for (let a = -t.hw - .25; a < t.hw + .26; a += .2) { const q = t.p.off(clamp(s, 0, t.p.len), a, 0), i = Math.round((q[0] - X0) * S / 2 - .5), j = Math.round((q[2] - Z0) * SZ / 2 - .5); if (i < 0 || j < 0 || i >= WT || j >= TH / 2) continue; const o = (j * WT + i) * 4, gh = height(q[0], q[2]); if (cd[o + 3] && (gh < q[1] - 1 || gh > q[1] + 9)) continue; cd[o] = enc(q[1] + .15); cd[o + 1] = enc(q[1] + soffit(t, clamp(a, -t.hw, t.hw)) + .6); cd[o + 2] = clamp(q[1] * 4, 0, 255); cd[o + 3] = 255; }
+  const cq = new Float32Array(WT * TH / 2), cd = new Uint8Array(WT * TH / 2 * 4), enc = v => clamp(Math.round((v + 3) / 48 * 255), 0, 255);
+  for (const t of bores) for (let s = t.s0 - 2.2 * t.m0; s <= t.s1 + 2.2 * t.m1; s += .2) for (let a = -t.hw - .25; a < t.hw + .26; a += .2) { const q = t.p.off(clamp(s, 0, t.p.len), a, 0), i = Math.round((q[0] - X0) * S / 2 - .5), j = Math.round((q[2] - Z0) * SZ / 2 - .5); if (i < 0 || j < 0 || i >= WT || j >= TH / 2) continue; const o = (j * WT + i) * 4, gh = height(q[0], q[2]); if (cd[o + 3] && (gh < q[1] - 1 || gh > q[1] + (t.m0 && s < t.s0 + 5 || t.m1 && s > t.s1 - 5 ? 99 : 9))) continue; if (cd[o + 3] && Math.abs(gh - cq[o / 4] - 2) < Math.abs(gh - q[1] - 2)) continue; cq[o / 4] = q[1]; cd[o] = enc(q[1] + (s < t.s0 || s > t.s1 ? .75 : .15)); cd[o + 1] = enc(q[1] + soffit(t, clamp(a, -t.hw, t.hw)) + .6); cd[o + 2] = clamp(q[1] * 4, 0, 255); cd[o + 3] = 255; }
   const ctx2 = new THREE.DataTexture(cd, WT, TH / 2); ctx2.needsUpdate = true;
   const uni = { cut: { value: ctx2 }, sp: { value: st }, fib: { value: ft }, tG: { value: photo.grass }, tV: { value: photo.gravel }, tA: { value: photo.asphalt }, tC: { value: photo.cobble }, tS: { value: photo.soil }, tR: { value: photo.rock } };
   // One material for the sheet (h = 0) and one per shell of static grass above it.
@@ -149,7 +156,7 @@ export function buildTerrain(paths, hq) {
     const map2 = new Map(), P = [], Nn = [], U = [], I = [];
     const vid = (i, j) => {
       const k = j * NX + i; if (map2.has(k)) return map2.get(k);
-      let x = X0 + i * G, z = Z0 + j * G, h = H[k]; if (!ins[k]) { [x, z] = nearEdge(x, z); h = height(x, z); }
+      let x = X0 + i * G, z = Z0 + j * G, h = H[k]; if (!ins[k]) { const [a, b] = nearEdge(x, z), y = height(a, b), w = outer ? outer(x, z) : 1e9; if (Math.abs(w - y) < 2.6) h = w - .12; else { x = a; z = b; h = y; } } // the turf runs out into the open country instead of ending in a step
       const n = new THREE.Vector3(height(x - 1.2, z) - height(x + 1.2, z), 2.4, height(x, z - 1.2) - height(x, z + 1.2)).normalize();
       P.push(x, h, z); Nn.push(n.x, n.y, n.z); U.push((x - X0) / (X1 - X0), (z - Z0) / (Z1 - Z0)); const id = P.length / 3 - 1; map2.set(k, id); return id;
     };

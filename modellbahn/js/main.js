@@ -3,7 +3,7 @@ import { OrbitControls } from '../vendor/OrbitControls.js';
 import { initMaterials, mats, Kit, clamp, OPEN } from './util.js';
 import { makePaths, offGround } from './layout.js';
 import { buildTrack } from './track.js';
-import { computeHeights, buildTerrain, height } from './terrain.js';
+import { computeHeights, buildTerrain, setOuter, height } from './terrain.js';
 import { buildScenery, setKit } from './scenery.js';
 import { buildNature } from './nature.js';
 import { buildRoom, ceil } from './room.js';
@@ -28,8 +28,8 @@ async function start() {
   await step(8, 'Laying track…'); await loadPhotos(Math.min(hq ? 8 : 4, renderer.capabilities.getMaxAnisotropy())); initMaterials(hq); const P = makePaths(); await tick();
   await step(18, 'Shaping the hills…'); computeHeights(P); await tick();
   await step(34, 'Building the towns…'); const k = new Kit(11), dyn = { sem: [], barrier: [] }; setKit(k); buildScenery(k, P, dyn); await tick();
-  await step(52, 'Painting roads and meadows…'); scene.add(buildTerrain(P, hq)); await tick();
-  let world; if (OPEN) { await step(60, 'Laying out the countryside…'); shapeWorld(); await tick(); world = buildWorld(hq); scene.add(world); }
+  await step(52, 'Painting roads and meadows…'); if (OPEN) { shapeWorld(); setOuter(worldY); } scene.add(buildTerrain(P, hq)); await tick();
+  let world; if (OPEN) { await step(60, 'Laying out the countryside…'); await tick(); world = buildWorld(hq); scene.add(world); }
   await step(68, 'Planting trees…'); scene.add(buildNature(mats.rock, hq ? 1 : .55)); if (world) scene.add(world.userData.trees()); await tick();
   await step(80, OPEN ? 'Hanging up the sky…' : 'Furnishing the attic…'); scene.add(k.build(), buildTrack(P)); const room = OPEN ? { grp: new THREE.Group(), up: new THREE.Group() } : buildRoom(new THREE.TextureLoader()); const dome = OPEN ? sky() : null; if (dome) { scene.add(dome); scene.fog = new THREE.FogExp2(0xc3d3e0, .00052); } scene.add(room.grp, room.up); await tick();
   await step(86, 'Digging the tunnels…'); const deep = buildUnderground(P); scene.add(deep); await tick();

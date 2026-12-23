@@ -7,6 +7,7 @@ import { tunnels, soffit } from './layout.js';
 import * as B from './buildings.js';
 import * as V from './vehicles.js';
 import { U } from './look.js';
+import { height } from './terrain.js';
 
 const PI = Math.PI, WARM = [1, .66, .34], COOL = [.62, .8, 1], DAY = [.85, .95, 1.05], BLUE = [.12, .5, 1], TEAL = [.1, .9, .75], VIO = [.6, .25, 1], AMB = [1, .42, .1];
 const n3 = (x, y, z, f) => (noise(x * f + y * f * .7 + 31, z * f - y * f * .9 + 17) + noise(y * f * 1.3 + 71, (x - z) * f * .8 + 5)) - 1;
@@ -96,7 +97,7 @@ export function buildUnderground(P) {
     k.push(-15, 0, -235.6, .5); k.m('plank', 0x7a4f2c).loft([[-1.7, .05, .5], [-1, .5, .42], [0, .62, .4], [1, .5, .42], [1.8, .05, .55]].map(([x, w, y]) => [[x, y, -w], [x, .02, -w * .55], [x, .02, w * .55], [x, y, w]].reverse()), 0); k.pop(); k.text('Schlechtbacher Tropfsteinhöhle', 7, .9, -20, 3.3, -242.75, { bg: '#4a3018', fg: '#ffe2a8' }); }
 
   // ---- helix: open arcade round a flooded shaft
-  { const t = T.find(q => q.id === 'RH'), p = t.p, [cx, cz] = HC, ro = 31, ri = 17, yf = 1.2, yc = 23.4, N = 96, ring = (r, i, y, amp = 0) => { const a = i / N * 2 * PI, q = r + (amp ? n3(Math.cos(a) * 20, y, Math.sin(a) * 20, .3) * amp : 0); return [cx + Math.cos(a) * q, y, cz + Math.sin(a) * q]; };
+  { const t = T.find(q => q.id === 'RH'), p = t.p, [cx, cz] = HC, ro = 31, ri = 17, yf = 1.2, yc = 23.4, N = 96, ring = (r, i, y, amp = 0) => { const a = i / N * 2 * PI, q = r + (amp ? n3(Math.cos(a) * 20, y, Math.sin(a) * 20, .3) * amp : 0); const x = cx + Math.cos(a) * q, z = cz + Math.sin(a) * q; return [x, y > 19 ? Math.min(y, Math.max(19, height(x, z) - .7)) : y, z]; };
     const face = (r, amp, inw, hex) => { for (let i = 0; i < N; i++) for (let y = yf - .4; y < yc; y += 1.6) { const y1 = Math.min(yc, y + 1.6), c = [ring(r, i, y, amp), ring(r, i + 1, y, amp), ring(r, i + 1, y1, amp), ring(r, i, y1, amp)], N4 = c.map(q => { const l = Math.hypot(q[0] - cx, q[2] - cz); return [(q[0] - cx) / l * inw, 0, (q[2] - cz) / l * inw]; }), P4 = inw > 0 ? c.slice().reverse() : c; quad('rock', hex, P4, N4, P4.map(q => [Math.atan2(q[2] - cz, q[0] - cx) * r / 13, q[1] / 13]), P4.map(q => .8 + .5 * noise(q[0] + q[1], q[2] + q[1] * .7))); } };
     face(ro, 0, -1, 0x9a8b76); face(ri, 2.6, 1, 0xa3947d);
     for (let i = 0; i < N; i++) for (let j = 0; j < 8; j++) { const a = ri - 3 + (ro - ri + 3) * j / 8, b = ri - 3 + (ro - ri + 3) * (j + 1) / 8, w = [ring(a, i, yf), ring(b, i, yf), ring(b, i + 1, yf), ring(a, i + 1, yf)]; quad('water', 0x1a7898, w.slice().reverse(), w.map(() => [0, 1, 0]), w.slice().reverse().map(q => [q[0] / 11, q[2] / 11]), w.map(() => .8)); const u = [ring(a, i, yc, 0), ring(b, i, yc, 0), ring(b, i + 1, yc, 0), ring(a, i + 1, yc, 0)]; quad('rock', 0x8d7f6c, u, u.map(() => [0, -1, 0]), u.map(q => [q[0] / 13, q[2] / 13])); }
@@ -131,7 +132,7 @@ export function buildUnderground(P) {
   }
   // halos round the lamps
   { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), r = x.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,.9)'); r.addColorStop(.15, 'rgba(255,255,255,.4)'); r.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = r; x.fillRect(0, 0, 64, 64); const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(glow.flatMap(v => v.slice(0, 3)), 3)); q.setAttribute('color', new THREE.Float32BufferAttribute(glow.flatMap(v => v.slice(3, 6)), 3)); const pts = new THREE.Points(q, new THREE.PointsMaterial({ map: new THREE.CanvasTexture(c), size: 5, vertexColors: true, transparent: true, opacity: .75, depthWrite: false, blending: THREE.AdditiveBlending })); pts.name = 'halo'; g.add(pts); }
-  g.userData.cull = (c, inside) => { for (const m of g.children) { if (m.name === 'halo') continue; const b = m.geometry.boundingSphere || (m.geometry.computeBoundingSphere(), m.geometry.boundingSphere); m.visible = inside || c.distanceTo(b.center) - b.radius < 60; } };
+  g.userData.cull = (c, inside) => { for (const m of g.children) { if (m.name === 'halo') continue; const b = m.geometry.boundingSphere || (m.geometry.computeBoundingSphere(), m.geometry.boundingSphere); m.visible = inside || c.distanceTo(b.center) - b.radius < 420; } };
   g.userData.bores = T; g.userData.inside = (x, y, z) => inBore(x, y, z, -1, 0) || inGrotto(x, y, z) || (inHalt(x, z) && y < 10) || (x > -192 && x < -60 && z > 208 && y < 17.6 && y > -1);
   return g;
 }
