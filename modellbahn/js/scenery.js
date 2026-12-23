@@ -61,7 +61,7 @@ export function buildScenery(k, P, dyn) {
   { const L = offLine(VILLAGE_ROAD.slice(1), -2.9), top = near(L, .5); wall(k, L.map(p => [p[0], p[1]]).reverse(), (x, z) => Math.min(height(x, z + 1.6), top(x, z)) - 3, top, { col: 0xddd2b6 });
     k.m('plain', 0x2e302e); for (let i = 0; i + 1 < L.length; i++) { const n = Math.max(1, Math.round(Math.hypot(L[i + 1][0] - L[i][0], L[i + 1][1] - L[i][1]) / 2.2)), P2 = t => [0, 2, 1].map(q => L[i][q] + (L[i + 1][q] - L[i][q]) * t); for (let q = 0; q < n; q++) { const a = P2(q / n), b = P2((q + 1) / n); k.bar([a[0], a[1] + .5, a[2]], [a[0], a[1] + 1.8, a[2]], .1); for (const h of [1.2, 1.75]) k.bar([a[0], a[1] + h, a[2]], [b[0], b[1] + h, b[2]], .07); } } }
   wall(k, [[-12.6, -241], [-14, -235.5], [-17.4, -231.8], [-23, -230.2], [-28.6, -231.8], [-32, -235.5], [-33.4, -241]], (x, z) => height(x, z) - 8, () => 27.7, { col: CREAM, mat: 'stone', both: 1 });
-  at(-23, -244.4, -PI / 2, () => B.church(k), 19, 9, 27); at(3, -243.5, .1, () => house(k, { w: 11, d: 8, rh: 5, floors: [{ h: 1.4, wall: ['stone', 0xbfb190], auto: 0 }, { h: 3, wall: ['plaster', 0xf0ebdc], timber: 1, bay: 2.2, shut: 0x7a3a2c }], roof: ['tile', 0x7f4640], gt: 1, half: .3, hip: 1.2, chim: [[2, 0, 2]] }), 11, 8);
+  at(-23, -244.4, -PI / 2 + .5, () => B.church(k), 19, 9, 27); at(3, -243.5, .1, () => house(k, { w: 11, d: 8, rh: 5, floors: [{ h: 1.4, wall: ['stone', 0xbfb190], auto: 0 }, { h: 3, wall: ['plaster', 0xf0ebdc], timber: 1, bay: 2.2, shut: 0x7a3a2c }], roof: ['tile', 0x7f4640], gt: 1, half: .3, hip: 1.2, chim: [[2, 0, 2]] }), 11, 8);
   tree(-10, -243, 17, 'leaf'); tree(12, -246, 17, 'leaf', 1.1); tree(-36, -246, 13, 'leaf');
   at(42, -243, .1, () => house(k, { w: 12.5, d: 9, rh: 6.4, floors: [{ h: 3.4, wall: ['plaster', 0xeee6d2], timber: 1, bay: 1.7, shut: 0x7a4030 }], roof: ['tile', 0x7c4038], gt: 1, chim: [[1, -1, 2]], dorm: [[0, 2.6, 2, 1.2]] }), 12.5, 9); at(55, -245, 0, () => house(k, { w: 4.4, d: 4, rh: 2.4, floors: [{ h: 2.2, wall: ['plank', 0x8d5a40], ww: .7, wh: .8 }], roof: ['tile', 0x8c463c] }), 5, 4); tree(50, -249, 18, 'leaf', 1.1); tree(63, -249, 10, 'yellow'); tree(78, -250, 9, 'leaf'); fence(k, [[58, -240], [70, -241.5], [84, -241]], height, { step: 1.5 }); men([[47, -237.5], [49, -237, 1]]);
   // left plateau: barns, farmhouse, cattle, llamas
@@ -88,6 +88,7 @@ export function buildScenery(k, P, dyn) {
   // =============================================================== A/B: viaduct corner
   const UL = P.UL, cross = UL.nearest(156.4, -227.2).s, pit = 14.4, vs0 = cross - 3.5 * pit, vs1 = vs0 + 6 * pit;
   viaduct(k, UL, vs0, 6, pit, 3); deck(k, UL, vs0 - 6, vs1 + 6, { col: 0xd3cab2, mat: 'stone', par: 1.1, d: 1.3, w: 2.8 });
+  for (let i = 0; i <= 6; i++) for (const s of [-1, 1]) { const u = vs0 + i * pit, a = UL.off(u, s * 2.95, 0), t = UL.dir(u); k.push(a[0], a[1], a[2], Math.atan2(-t[1], t[0])); k.m('stone', 0xd3cab2).box(1.9, 5.4, .8, 0, -3.4, 0); k.m('ashlar', 0xe9e0c8).box(2.2, .35, 1, 0, 2, 0).box(2.1, .3, .95, 0, -3.6, 0); k.pop(); }
   for (let i = 0; i <= 30; i++) for (const s of [-2.65, 2.65]) { const a = UL.off(vs0 - 4 + (vs1 - vs0 + 8) * i / 30, s, 1.1); k.m('plain', 0x4e5a50).box(.12, 1, .12, a[0], a[1], a[2]); if (i < 30) for (const h of [.5, .95]) { const b = UL.off(vs0 - 4 + (vs1 - vs0 + 8) * (i + 1) / 30, s, 1.1); k.bar([a[0], a[1] + h, a[2]], [b[0], b[1] + h, b[2]], .07); } }
   portalOn(k, UL, 101, -228, 1, { w: 13, h: 9.6, hw: 2.7, oh: 7.1, col: 0xc9bda2 , dark: 0}); mark(99, -228, 6, 4);
   const BB = P.BB, b0 = 9, b1 = BB.nearest(200.6, -154).s; deck(k, BB, b0, b1, { col: 0xb9bdaa, par: 1.25, d: 1.7 });
@@ -253,7 +254,7 @@ function viaduct(k, p, s0, n, pit, pw) {
 function depot(k, at, men, parkRow, P, dyn, veh) {
   const A0 = -41.5 * PI / 180, ST = 13 * PI / 180; B.roundhouse(k, -143, -150, A0, 6, ST, 44, 73); for (let i = 0; i < 16; i++) mark(-143 + (i - 8) * 6, -205, 12, 4);
   // turntable pit
-  k.m('ashlar', 0x9a9186); for (let i = 0; i < 40; i++) { const a = i / 40 * 2 * PI, b = (i + 1) / 40 * 2 * PI, Q = (r, t, y) => [-143 + Math.cos(t) * r, y, -150 + Math.sin(t) * r]; k.poly([Q(16.2, b, .3), Q(16.2, a, .3), Q(15, a, .3), Q(15, b, .3)]); k.m('plank', 0x8a6a42).poly([Q(15, b, .05), Q(15, a, .05), Q(0, 0, .05)]); k.m('ashlar', 0x9a9186).poly([Q(15, a, .3), Q(15, b, .3), Q(15, b, -.6), Q(15, a, -.6)].reverse()); } mark(-143, -150, 17, 4);
+  k.m('ashlar', 0x9a9186); for (let i = 0; i < 40; i++) { const a = i / 40 * 2 * PI, b = (i + 1) / 40 * 2 * PI, Q = (r, t, y) => [-143 + Math.cos(t) * r, y, -150 + Math.sin(t) * r]; k.poly([Q(16.2, b, .3), Q(16.2, a, .3), Q(15, a, .3), Q(15, b, .3)]); k.m('plank', 0x5a4229).poly([Q(15, b, .05), Q(15, a, .05), Q(0, 0, .05)]); k.m('plank', 0x2f2620).poly([Q(13.4, b, .09), Q(13.4, a, .09), Q(12, a, .09), Q(12, b, .09)]); k.m('ashlar', 0x9a9186).poly([Q(15, a, .3), Q(15, b, .3), Q(15, b, -.6), Q(15, a, -.6)].reverse()); } mark(-143, -150, 17, 4);
   dyn.table = [-143, 0, -150];
   parkRow(k, P.S4, 34, [V.LOCO.br86()]); parkRow(k, P.S1, 34, [V.LOCO.br38()], 1); parkRow(k, P.S2, 36, [V.LOCO.br78()]);
   // cobbled road, coaling plant

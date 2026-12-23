@@ -111,7 +111,7 @@ export function church(k) {
 function clock(k) { k.m('plain', 0x2f5fa0); const p = []; for (let i = 0; i < 12; i++) p.push([Math.cos(i * PI / 6) * .95, 14.9 + Math.sin(i * PI / 6) * .95, .2]); k.poly(p); k.m('plain', 0xf5e9c0); k.bar([0, 14.9, .24], [0, 15.6, .24], .1); k.bar([0, 14.9, .24], [.45, 14.7, .24], .12); }
 
 export function roundhouse(k, cx, cz, a0, n, step, r0 = 44, r1 = 74) {
-  const P = (r, a, y) => [cx + Math.sin(a) * r, y, cz - Math.cos(a) * r], hi = 11.5, hr = 17, ho = 9.5, rr = r0 + 10, W = ['brick', 0x7e4330], S = ['slate', 0x131110];
+  const P = (r, a, y) => [cx + Math.sin(a) * r, y, cz - Math.cos(a) * r], hi = 12.4, hr = 20.5, ho = 10.5, rr = r0 + 10, W = ['brick', 0x7e4330], S = ['slate', 0x131110];
   for (let i = 0; i < n; i++) {
     const a = a0 + i * step, b = a + step, m = (a + b) / 2, g = .035;
     // portal piers, lintel, dark stall
@@ -121,7 +121,7 @@ export function roundhouse(k, cx, cz, a0, n, step, r0 = 44, r1 = 74) {
     k.m(...W).poly([P(r1, a, 0), P(r1, b, 0), P(r1, b, ho), P(r1, a, ho)]);
     k.m(...S).poly([P(r0 - 1.4, b, hi - .5), P(r0 - 1.4, a, hi - .5), P(rr, a, hr), P(rr, b, hr)]); k.poly([P(r1 + 1, a, ho - .4), P(r1 + 1, b, ho - .4), P(rr, b, hr), P(rr, a, hr)]);
     k.m('plain', 0x55504a).poly([P(r0 - 1.4, a, hi - .6), P(r0 - 1.4, b, hi - .6), P(rr, b, hr - .3), P(rr, a, hr - .3)]);
-    for (const [r, y] of [[r0 + 5, 14.4], [rr + 8, 13.8]]) { const p = P(r, m, y); k.push(p[0], y, p[2], -m); k.m('plank', 0x3a3734).box(2.8, 2.6, 2.4, 0, -1, 0); k.m('plain', 0x1c1b1a); for (const e of [-1, 1]) for (let q = 0; q < 4; q++) k.box(2.5, .12, .06, 0, -.2 + q * .42, e * 1.22); k.m('slate', 0x2b2826).loft([[-2.3, 1.5], [-2.3, 1.62], [2.3, 1.62], [2.3, 1.5]].map(([x, y]) => [[x, y, -2], [x, y + 1, 0], [x, y, 2]]), 0); k.pop(); }
+    for (const [r, y] of [[r0 + 5, 16.8], [rr + 8, 16.6]]) { const p = P(r, m, y); k.push(p[0], y, p[2], -m); k.m('plank', 0x3a3734).box(2.8, 2.6, 2.4, 0, -1, 0); k.m('plain', 0x1c1b1a); for (const e of [-1, 1]) for (let q = 0; q < 4; q++) k.box(2.5, .12, .06, 0, -.2 + q * .42, e * 1.22); k.m('slate', 0x2b2826).loft([[-2.3, 1.5], [-2.3, 1.62], [2.3, 1.62], [2.3, 1.5]].map(([x, y]) => [[x, y, -2], [x, y + 1, 0], [x, y, 2]]), 0); k.pop(); }
     k.push(...P(r1, m, 0), PI - m); for (const x of [-3, 3]) win(k, x, 3, 2, 3.6, { frame: 0xd8cfc0 }); k.pop();
   }
   for (const [a, s] of [[a0, 0], [a0 + n * step, 1]]) {

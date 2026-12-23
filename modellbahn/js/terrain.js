@@ -178,7 +178,7 @@ export function buildTerrain(paths, hq) {
   const dmask = canvas(512, 1024), dc = dmask.getContext('2d'), dd = dc.createImageData(512, 1024);
   for (let y = 0, o = 0; y < 1024; y++) for (let x = 0; x < 512; x++, o += 4) {
     const wx = -216 + x / 512 * 160, wz = -256 + y / 1024 * 512, n = noise(wx * 3, wz * 3), n4 = noise(x * 1.7, y * 1.7), t = OPEN ? 0 : smooth(20, 32, wz + (n - .5) * 14 + (wx < -195 ? 40 : 0)), e = .95 + n * .1;
-    const gr = .75 * smooth(.56, .66, n * .7 + noise(wx * 9, wz * 9) * .3), soot = 1 - .42 * smooth(36, 14, Math.hypot(Math.max(0, Math.abs(wx + 138) - 14), (wz + 76) * .42)) * (.7 + n * .5), a = [lerp(138, 112, gr) * soot, lerp(126, 108, gr) * soot, lerp(108, 72, gr) * soot], m = [176 + n * 14, 138 + n * 10, 92 + n * 6];
+    const gr = .75 * smooth(.56, .66, n * .7 + noise(wx * 9, wz * 9) * .3), soot = 1 - .66 * smooth(46, 16, Math.hypot(Math.max(0, Math.abs(wx + 140) - 20), Math.max(0, Math.abs(wz + 112) - 50) * .8)) * (.7 + n * .5), a = [lerp(138, 112, gr) * soot, lerp(126, 108, gr) * soot, lerp(108, 72, gr) * soot], m = [176 + n * 14, 138 + n * 10, 92 + n * 6];
     for (let q = 0; q < 3; q++) d2(o + q, lerp(a[q] * e, m[q], t)); dd.data[o + 3] = 255;
   }
   function d2(i, v) { dd.data[i] = v; }
@@ -211,6 +211,9 @@ export function buildTerrain(paths, hq) {
   const top = z => { for (let i = 0; i < 5; i++) if (z <= zs[i + 1]) return lerp(hs[i], hs[i + 1], (z - zs[i]) / (zs[i + 1] - zs[i])); return 26; }, HOLE = [[-250.2, -243.8, 0, 7.4], [-240.2, -233.8, 12.1, 19.4]], cut = [...new Set([...zs, ...HOLE.flatMap(h => h.slice(0, 2))])].sort((a, b) => a - b);
   for (let i = 0; i + 1 < cut.length; i++) { const z0 = cut[i], z1 = cut[i + 1], h = HOLE.find(q => z0 >= q[0] - .01 && z1 <= q[1] + .01), parts = h ? [[-9, h[2], -9, h[2]], [h[3], top(z0), h[3], top(z1)]] : [[-9, top(z0), -9, top(z1)]]; for (const s of [0, 1]) for (const [a0, b0, a1, b1] of parts) { const x = -78 + (s ? .1 : -1.3), pt = [[x, a0, z0], [x, a1, z1], [x, b1, z1], [x, b0, z0]], uv = pt.map(q => OPEN ? [q[2] / 10, q[1] / 10] : [q[1] / 70, q[2] / 70]); if (s) k.poly([pt[1], pt[0], pt[3], pt[2]], [uv[1], uv[0], uv[3], uv[2]]); else k.poly(pt, uv); } }
   k.m(OPEN ? 'stone' : 'ply', OPEN ? 0xc8bca2 : 0xb08a58); for (let i = 0; i < 5; i++) k.poly([[-79.3, hs[i], zs[i]], [-79.3, hs[i + 1], zs[i + 1]], [-77.9, hs[i + 1], zs[i + 1]], [-77.9, hs[i], zs[i]]]);
+  // the wall returns round the corner and dies into the slope
+  if (OPEN) { const A = [-79.3, -172.2], C = [-50, -157], n = 20, L = Math.hypot(C[0] - A[0], C[1] - A[1]), nx = -(C[1] - A[1]) / L, nz = (C[0] - A[0]) / L, V = i => { const t = i / n, x = lerp(A[0], C[0], t), z = lerp(A[1], C[1], t), [ex, ez] = nearEdge(x, z); return [x, z, Math.max(height(ex - nx * 1.5, ez - nz * 1.5), height(ex, ez)) + .9, t * L / 10]; };
+    for (let i = 0; i < n; i++) { const a = V(i), b = V(i + 1), o = .5, w = -1.4, P = (q, d, y) => [q[0] + nx * d, y, q[1] + nz * d]; k.m('stone', 0xa99d86); for (const [d, f] of [[o, 0], [w, 1]]) { const q = [P(a, d, -9), P(b, d, -9), P(b, d, b[2]), P(a, d, a[2])], uv = [[a[3], -.9], [b[3], -.9], [b[3], b[2] / 10], [a[3], a[2] / 10]]; f ? k.poly(q.reverse(), uv.reverse()) : k.poly(q, uv); } k.m('stone', 0xc8bca2).poly([P(a, o + .15, a[2]), P(b, o + .15, b[2]), P(b, w, b[2]), P(a, w, a[2])]); } }
   grp.add(k.build());
   return grp;
 }
