@@ -168,7 +168,7 @@ const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(),
 // Collects primitives into one mesh per material. Units: cm. y is up; box() takes the bottom centre.
 export class Kit {
   constructor(seed = 1) { this.b = {}; this.M = new THREE.Matrix4(); this.st = []; this.mt = 'plain'; this.c = new THREE.Color(); this.r = rng(seed); this.j = .05; }
-  m(mat, col) { this.mt = mat; if (col !== undefined) { this.hex = col; this.c.set(col); if (mat === 'tile') this.c.lerp(DUST, .62); this.c.multiplyScalar(GAIN[mat] || 1); } return this; }
+  m(mat, col) { this.mt = mat; if (col !== undefined) { this.hex = col; this.c.set(col); if (mat === 'tile') { this.c.lerp(DUST, .62); this.c.r *= .9; this.c.b *= 1.22; /* weathered tiles lean to pink-grey */ } this.c.multiplyScalar(GAIN[mat] || 1); } return this; }
   push(x = 0, y = 0, z = 0, ry = 0, s = 1) { this.st.push(this.M.clone()); T.makeRotationY(ry); if (s !== 1) T.scale(A.set(s, s, s)); T.setPosition(x, y, z); this.M.multiply(T); return this; }
   tilt(rx = 0, rz = 0) { T.makeRotationFromEuler(new THREE.Euler(rx, 0, rz)); this.M.multiply(T); return this; }
   pop() { this.M = this.st.pop(); return this; }
