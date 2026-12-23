@@ -105,9 +105,9 @@ export function wagon(type, o = {}) { const L = o.L || 11, c = o.col ?? 0x6b3a2c
 } }; }
 function skinRoof(k, e, y, w, h, x = 0) { const r = q => Array.from({ length: 13 }, (_, i) => { const t = PI * i / 12; return [x + q * e, y + Math.pow(Math.sin(t), .8) * h, -Math.cos(t) * w]; }); k.loft([r(-1), r(1)], 0); }
 // Bumpy pile of loose load, L along x, W across, rising h above the current origin.
-export function heap(k, L, W, h, seed = 1) {
+export function heap(k, L, W, h, seed = 1, round = 0) {
   const n = Math.max(8, Math.round(L * 2.2)), m = Math.max(6, Math.round(W * 2.6)), hh = (i, q) => { const v = Math.sin(i * 12.99 + q * 78.23 + seed * 3.1) * 43758.55; return v - Math.floor(v); };
-  k.loft(Array.from({ length: n + 1 }, (_, i) => Array.from({ length: m + 1 }, (_, q) => { const u = i / n * 2 - 1, v = q / m * 2 - 1, e = (1 - Math.pow(Math.abs(u), 5)) * (1 - Math.pow(Math.abs(v), 2.6)); return [u * L / 2, h * e * (.8 + .2 * Math.sin(i * .7 + seed)) + (hh(i, q) - .5) * .28 * (e > .02 ? 1 : 0), v * W / 2]; })), 0);
+  k.loft(Array.from({ length: n + 1 }, (_, i) => Array.from({ length: m + 1 }, (_, q) => { const u = i / n * 2 - 1, v = q / m * 2 - 1, e = (1 - Math.pow(Math.abs(u), 5)) * (1 - Math.pow(Math.abs(v), 2.6)); if (round) { const x = u * Math.sqrt(1 - v * v / 2), z = v * Math.sqrt(1 - u * u / 2), r = Math.hypot(x, z), w = 1 + .1 * Math.sin(Math.atan2(z, x) * 3 + seed); return [x * w * L / 2, h * Math.pow(1 - Math.min(1, r), .85) + (r < .97 ? (hh(i, q) - .5) * .2 : -.12), z * w * W / 2]; } return [u * L / 2, h * e * (.8 + .2 * Math.sin(i * .7 + seed)) + (hh(i, q) - .5) * .28 * (e > .02 ? 1 : 0), v * W / 2]; })), 0);
 }
 function arcRoof(k, L, y, w, h, col, x = 0) { // sheet-metal roof: panels of slightly different age, raised seams, grime along the eaves
   const n = 6, j = k.j, c = new THREE.Color(col); k.j = .16; for (let i = 0; i < n; i++) { k.m('plain', col); const o = k.buf(), q = o.p.length, ox = x - L / 2 + L * (i + .5) / n; skinRoof(k, L / n / 2, y, w, h, ox); const m = (o.p.length - q) / 3; for (let t = 0; t < m; t++) { const u = (t % 13) / 12, e = Math.pow(Math.abs(u * 2 - 1), 3), g = 1 - .5 * e, z = q + t * 3; o.c[z] *= g * (1 + .12 * e); o.c[z + 1] *= g; o.c[z + 2] *= g * (1 - .15 * e); } }
