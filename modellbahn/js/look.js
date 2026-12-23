@@ -1,6 +1,7 @@
 // How things are lit: photo textures, soft occlusion from a height map of the finished scene,
 // pools of lamp light, image-based light, and the static-grass fur on the meadows.
 import * as THREE from 'three';
+import { OPEN } from './open.js';
 
 export const photo = {}; // name -> texture cut from the reference photos, neutralised to a mean of .42 linear
 export async function loadPhotos(aniso) {
@@ -25,7 +26,7 @@ vAO = (modelMatrix * aoW).xyz; vOb = transformed;`;
 const FRAG = `
 float aoV = 1., aoP = 1.;
 {
-  vec2 q = (vAO.xz - vec2(${BOX[0]}., ${BOX[1]}.)) / vec2(${BOX[2]}., ${BOX[3]}.);
+  vec2 q = (vAO.xz${OPEN ? ' + (vec4(normalize(vNormal), 0.) * viewMatrix).xz * 1.7' : ''} - vec2(${BOX[0]}., ${BOX[1]}.)) / vec2(${BOX[2]}., ${BOX[3]}.);
   if (vAO.y > -8. && q.x > 0. && q.y > 0. && q.x < 1. && q.y < 1.) {
     vec3 h = texture2D(hTex, q).rgb - vAO.y;
     vec3 o = clamp((h - vec3(.12, .3, .9)) / vec3(1.5, 4.2, 13.), 0., 1.);

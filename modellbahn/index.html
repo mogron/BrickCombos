@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Attic model railway</title>
+<title>Model railway in open country</title>
 <meta name="claude:search" content="An interactive 3D model of an H0 model railway in an attic room, rebuilt from photos. Six trains run on three levels past stations, a stone viaduct, a vineyard village and an engine depot. Visitors drive trains with a red hand-held throttle, set turnouts on a plywood track plan, ride in the cab and switch the room lights to evening. Also known as a train set simulator or Modellbahn simulation.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -98,12 +98,12 @@ h1,h2,.lab{font-family:"Barlow Condensed","DIN Condensed","Arial Narrow",Arial,s
 <input id="thr" type="range" min="0" max="100" value="70" aria-label="Speed">
 <div class="keys"><button id="dir">Reverse</button><button id="stop">Stop</button><button id="whi">Whistle</button><button id="fol" aria-pressed="false">Follow</button><button id="rid" aria-pressed="false">Cab ride</button><button id="sta" aria-pressed="true">Halts</button></div></section>
 <nav id="tabs"><button data-t="cab">Drive</button><button data-t="plan">Track plan</button><button data-t="none">Hide</button></nav>
-<dialog id="info"><h1>Attic model railway</h1>
+<dialog id="info"><h1>Model railway in open country</h1>
 <p>A walk-in reconstruction of an H0 (1:87) layout that runs around all four walls of an attic. It was modelled from 49 photos and a short video, and most of its surfaces (stone, gravel, grass, foliage, tiles, wood, sky) are cut from those photos.</p>
-<h2>Getting around</h2><ul><li>Drag to turn, pinch or scroll to zoom, drag with two fingers or the right mouse button to move.</li><li>The plates along the top jump to places on the layout.</li><li>Pick a train on the red throttle, then drive, follow it or ride in the cab. “Halts” makes it stop at stations.</li><li>The speaker switches the sound on: engine, wheels over the rail joints, whistle and an echo underground.</li><li>Four plates lead underground: Hidden halt, Grotto, Spiral shaft and Hidden yard.</li><li>Keys: up and down for speed, space to stop, H for the whistle.</li></ul>
+<p>In this version the attic has gone and the railway runs through open country: river, lake, woods, fields, villages and a castle. All of that is invented. The layout itself is unchanged, and you can put it back in the attic under Graphics.</p><h2>Getting around</h2><ul><li>Drag to turn, pinch or scroll to zoom, drag with two fingers or the right mouse button to move.</li><li>The plates along the top jump to places on the layout.</li><li>Pick a train on the red throttle, then drive, follow it or ride in the cab. “Halts” makes it stop at stations.</li><li>The speaker switches the sound on: engine, wheels over the rail joints, whistle and an echo underground.</li><li>Four plates lead underground: Hidden halt, Grotto, Spiral shaft and Hidden yard.</li><li>Keys: up and down for speed, space to stop, H for the whistle.</li></ul>
 <h2>What is guesswork</h2><ul><li>Dimensions are estimated by eye, assuming H0 track and buildings.</li><li>Hidden track was not photographed. The connection under Langenburg, the helix and the ramp behind the depot are assumptions, and everything underground (halt, dripstone grotto, spiral shaft, yard) is invented.</li><li>Some signs could not be read, so the main station is just called “Bahnhof”.</li><li>Which trains run where is invented. The types follow the photos and the labels on the control desk.</li></ul>
-<h2>Graphics</h2><p><label><input type="checkbox" id="hq"> Sharper picture (needs a faster device)</label></p><p>Running at <span id="fps">…</span></p><button id="close">Close</button></dialog>
-<div id="load"><h1>Attic model railway</h1><p id="msg">Laying track…</p><div id="bar"><i></i></div></div>
+<h2>Graphics</h2><p><label><input type="checkbox" id="attic"> Show it in the attic, as in the photos (reloads)</label></p><p><label><input type="checkbox" id="hq"> Sharper picture (needs a faster device)</label></p><p>Running at <span id="fps">…</span></p><button id="close">Close</button></dialog>
+<div id="load"><h1>Model railway in open country</h1><p id="msg">Laying track…</p><div id="bar"><i></i></div></div>
 <script type="module" src="./js/main.js"></script>
 </body>
 </html>

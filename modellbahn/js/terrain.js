@@ -1,6 +1,6 @@
 // The landscape sheet: height field, painted ground colour, fascia, occupancy map for planting.
 import * as THREE from 'three';
-import { Kit, noise, clamp, lerp, smooth, canvas, rng } from './util.js';
+import { Kit, noise, clamp, lerp, smooth, canvas, rng, OPEN } from './util.js';
 import { photo } from './look.js';
 import { POLY, DPOLY, GUIDES, offGround, tunnels, soffit } from './layout.js';
 
@@ -166,7 +166,7 @@ export function buildTerrain(paths, hq) {
   // Board under the engine depot and staging yard: bare MDF, painted gravel towards the depot.
   const dmask = canvas(512, 1024), dc = dmask.getContext('2d'), dd = dc.createImageData(512, 1024);
   for (let y = 0, o = 0; y < 1024; y++) for (let x = 0; x < 512; x++, o += 4) {
-    const wx = -216 + x / 512 * 160, wz = -256 + y / 1024 * 512, n = noise(wx * 3, wz * 3), n4 = noise(x * 1.7, y * 1.7), t = smooth(20, 32, wz + (n - .5) * 14 + (wx < -195 ? 40 : 0)), e = .95 + n * .1;
+    const wx = -216 + x / 512 * 160, wz = -256 + y / 1024 * 512, n = noise(wx * 3, wz * 3), n4 = noise(x * 1.7, y * 1.7), t = OPEN ? 0 : smooth(20, 32, wz + (n - .5) * 14 + (wx < -195 ? 40 : 0)), e = .95 + n * .1;
     const gr = .75 * smooth(.56, .66, n * .7 + noise(wx * 9, wz * 9) * .3), soot = 1 - .42 * smooth(36, 14, Math.hypot(Math.max(0, Math.abs(wx + 138) - 14), (wz + 76) * .42)) * (.7 + n * .5), a = [lerp(138, 112, gr) * soot, lerp(126, 108, gr) * soot, lerp(108, 72, gr) * soot], m = [176 + n * 14, 138 + n * 10, 92 + n * 6];
     for (let q = 0; q < 3; q++) d2(o + q, lerp(a[q] * e, m[q], t)); dd.data[o + 3] = 255;
   }
@@ -183,23 +183,23 @@ export function buildTerrain(paths, hq) {
       k.j = 0; let u = 0; const bf = typeof bot === 'function' ? bot : () => bot;
       for (let s = 0; s < n; s++) {
         const p = t => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)], p0 = p(s / n), p1 = p((s + 1) / n), h0 = hf(...p0) + .5, h1 = hf(...p1) + .5, w = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), bot = bf((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2);
-        k.m('ply', 0xcf955c).poly([[p0[0] + ox, bot, p0[1] + oz], [p1[0] + ox, bot, p1[1] + oz], [p1[0] + ox, h1, p1[1] + oz], [p0[0] + ox, h0, p0[1] + oz]], [[bot / 70, u / 70], [bot / 70, (u + w) / 70], [h1 / 70, (u + w) / 70], [h0 / 70, u / 70]]); u += w;
-        k.m('plaster', white ? 0xf2eee4 : 0xb08a58).poly([[p0[0] + ox, h0, p0[1] + oz], [p1[0] + ox, h1, p1[1] + oz], [p1[0] - ox * .15, h1 - .1, p1[1] - oz * .15], [p0[0] - ox * .15, h0 - .1, p0[1] - oz * .15]]);
-        if (white) k.poly([[p0[0] + ox * 1.02, h0 - .7, p0[1] + oz * 1.02], [p1[0] + ox * 1.02, h1 - .7 - noise(s * 9, 3) * .35, p1[1] + oz * 1.02], [p1[0] + ox * 1.02, h1, p1[1] + oz * 1.02], [p0[0] + ox * 1.02, h0, p0[1] + oz * 1.02]]);
+        k.m(OPEN ? 'stone' : 'ply', OPEN ? 0xa99d86 : 0xcf955c).poly([[p0[0] + ox, bot, p0[1] + oz], [p1[0] + ox, bot, p1[1] + oz], [p1[0] + ox, h1, p1[1] + oz], [p0[0] + ox, h0, p0[1] + oz]], [[bot / 70, u / 70], [bot / 70, (u + w) / 70], [h1 / 70, (u + w) / 70], [h0 / 70, u / 70]].map(q => OPEN ? [q[1] * 7, q[0] * 7] : q)); u += w;
+        k.m(OPEN ? 'stone' : 'plaster', OPEN ? 0xc8bca2 : white ? 0xf2eee4 : 0xb08a58).poly([[p0[0] + ox, h0, p0[1] + oz], [p1[0] + ox, h1, p1[1] + oz], [p1[0] - ox * .15, h1 - .1, p1[1] - oz * .15], [p0[0] - ox * .15, h0 - .1, p0[1] - oz * .15]]);
+        if (white && !OPEN) k.poly([[p0[0] + ox * 1.02, h0 - .7, p0[1] + oz * 1.02], [p1[0] + ox * 1.02, h1 - .7 - noise(s * 9, 3) * .35, p1[1] + oz * 1.02], [p1[0] + ox * 1.02, h1, p1[1] + oz * 1.02], [p0[0] + ox * 1.02, h0, p0[1] + oz * 1.02]]);
       }
     }
   };
   const E = POLY.slice(1, 20); // from the divider round to the C deck end
-  const gap = (x, z) => x < -178 && z > 200 ? 12 : x < -64 && z > 164.8 && z < 171.2 ? 10.2 : -22; { const i = E.findIndex(p => p[0] === -192 && p[1] === 208); E.splice(i, 0, [-178, 206.65]); const j = E.findIndex(p => p[0] === -66 && p[1] === 126), f = z => [-66 - 2 * (z - 126) / 70, z]; E.splice(j + 1, 0, f(164.8), f(171.2)); } strip(E, height, gap, true); strip([[-192, 208], [-192, 255]], height, 16, true);
-  strip([[-78, -172], [-95, -160], [-95, -62], [-165, -20], [-165, 130], [-150, 142], [-60, 178]], () => .2, -9, false);
+  const gap = (x, z) => x < -178 && z > 200 ? 12 : x < -64 && z > 164.8 && z < 171.2 ? 10.2 : -22; { const i = E.findIndex(p => p[0] === -192 && p[1] === 208); E.splice(i, 0, [-178, 206.65]); const j = E.findIndex(p => p[0] === -66 && p[1] === 126), f = z => [-66 - 2 * (z - 126) / 70, z]; E.splice(j + 1, 0, f(164.8), f(171.2)); if (OPEN) strip([[-66, 126], f(164.8), f(171.2), [-68, 196], [-178, 206.65], [-192, 208]], height, gap, true); else strip(E, height, gap, true); strip([[-192, 208], [-192, 255]], height, 16, true); }
+  if (!OPEN) strip([[-78, -172], [-95, -160], [-95, -62], [-165, -20], [-165, 130], [-150, 142], [-60, 178]], () => .2, -9, false);
   // Undersides so that nobody looks through the sheet from below.
   k.m('ply', 0x9a6c3a); const under = (poly, y) => { const s = new THREE.ShapeGeometry(new THREE.Shape(poly.map(p => new THREE.Vector2(p[0], p[1])))), a = s.attributes.position, ix = s.index.array; for (let i = 0; i < ix.length; i += 3) k.poly([0, 1, 2].map(j => [a.getX(ix[i + j]), y, a.getY(ix[i + j])])); };
   under(POLY.slice(0, 16).concat([[-60, 178], [-60, 255], [236, 255], [236, -255]]), -6); under(DPOLY, -3); under([[-60, 190], [-68, 196], [-192, 208], [-192, 255], [-60, 255]], 18);
   // Divider between depot and village: tall stained panel following the hill.
-  k.m('ply', 0xcf955c); const zs = [-255, -238, -222, -205, -190, -172], hs = [47, 47, 46, 43, 38, 26];
+  k.m(OPEN ? 'stone' : 'ply', OPEN ? 0xa99d86 : 0xcf955c); const zs = [-255, -238, -222, -205, -190, -172], hs = OPEN ? [-255, -238, -222, -205, -190, -172].map(z => height(-77, z) + 1.4) : [47, 47, 46, 43, 38, 26];
   const top = z => { for (let i = 0; i < 5; i++) if (z <= zs[i + 1]) return lerp(hs[i], hs[i + 1], (z - zs[i]) / (zs[i + 1] - zs[i])); return 26; }, HOLE = [[-250.2, -243.8, 0, 7.4], [-240.2, -233.8, 12.1, 19.4]], cut = [...new Set([...zs, ...HOLE.flatMap(h => h.slice(0, 2))])].sort((a, b) => a - b);
-  for (let i = 0; i + 1 < cut.length; i++) { const z0 = cut[i], z1 = cut[i + 1], h = HOLE.find(q => z0 >= q[0] - .01 && z1 <= q[1] + .01), parts = h ? [[-9, h[2], -9, h[2]], [h[3], top(z0), h[3], top(z1)]] : [[-9, top(z0), -9, top(z1)]]; for (const s of [0, 1]) for (const [a0, b0, a1, b1] of parts) { const x = -78 + (s ? .1 : -1.3), pt = [[x, a0, z0], [x, a1, z1], [x, b1, z1], [x, b0, z0]], uv = pt.map(q => [q[1] / 70, q[2] / 70]); if (s) k.poly([pt[1], pt[0], pt[3], pt[2]], [uv[1], uv[0], uv[3], uv[2]]); else k.poly(pt, uv); } }
-  k.m('ply', 0xb08a58); for (let i = 0; i < 5; i++) k.poly([[-79.3, hs[i], zs[i]], [-79.3, hs[i + 1], zs[i + 1]], [-77.9, hs[i + 1], zs[i + 1]], [-77.9, hs[i], zs[i]]]);
+  for (let i = 0; i + 1 < cut.length; i++) { const z0 = cut[i], z1 = cut[i + 1], h = HOLE.find(q => z0 >= q[0] - .01 && z1 <= q[1] + .01), parts = h ? [[-9, h[2], -9, h[2]], [h[3], top(z0), h[3], top(z1)]] : [[-9, top(z0), -9, top(z1)]]; for (const s of [0, 1]) for (const [a0, b0, a1, b1] of parts) { const x = -78 + (s ? .1 : -1.3), pt = [[x, a0, z0], [x, a1, z1], [x, b1, z1], [x, b0, z0]], uv = pt.map(q => OPEN ? [q[2] / 10, q[1] / 10] : [q[1] / 70, q[2] / 70]); if (s) k.poly([pt[1], pt[0], pt[3], pt[2]], [uv[1], uv[0], uv[3], uv[2]]); else k.poly(pt, uv); } }
+  k.m(OPEN ? 'stone' : 'ply', OPEN ? 0xc8bca2 : 0xb08a58); for (let i = 0; i < 5; i++) k.poly([[-79.3, hs[i], zs[i]], [-79.3, hs[i + 1], zs[i + 1]], [-77.9, hs[i + 1], zs[i + 1]], [-77.9, hs[i], zs[i]]]);
   grp.add(k.build());
   return grp;
 }

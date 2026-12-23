@@ -1,6 +1,7 @@
 // Everything that stands on the layout, placed zone by zone after the photos.
 import { sweep } from './track.js';
 import { RAIL } from './layout.js';
+import { OPEN } from './open.js';
 import { height, nearTrack, ground, road, area, markRect, mark, paintClasses } from './terrain.js';
 import { tree, fir, pine, bush, vine, rock, grass, scatter, along } from './nature.js';
 import * as B from './buildings.js';
@@ -226,7 +227,7 @@ function below(p, q) { for (const o of Object.values(ALL)) { if (o === p) contin
 // Nearest place along a bridge where a pier keeps clear of every line underneath.
 function clearSpot(P, p, s, r) { for (let d = 0; d < 24; d += .5) for (const e of [1, -1]) { const q = p.at(s + d * e); if (Object.values(P).every(o => { if (o === p) return true; const n = o.nearest(q[0], q[2]); return n.d > r || o.at(n.s)[1] > q[1] - 5; })) return s + d * e; } return s; }
 // Timber ramp carrying the branch line down to the board.
-function trestle(k, p, s0, s1) { k.j = .05; for (let s = s0; s < s1; s += 2) { const a = p.at(s)[1], b = p.at(s + 2)[1], w = 2.3; if (a < .25) break; k.m('ply', 0xc9955c).poly([p.off(s, w, 0), p.off(s + 2, w, 0), p.off(s + 2, -w, 0), p.off(s, -w, 0)].reverse()); for (const e of [-1, 1]) { k.m('ply', 0xb98552); const q = [p.off(s, e * w, 0), p.off(s + 2, e * w, 0), p.off(s + 2, e * w, -Math.min(b, .9)), p.off(s, e * w, -Math.min(a, .9))]; k.poly(q, null, 1); if (Math.round((s - s0) / 2) % 4 === 0) { const c = p.off(s, e * 1.7, 0); k.m('ply', 0xd2a068).box(.8, a, .8, c[0], 0, c[2]); } } } }
+function trestle(k, p, s0, s1) { k.j = .05; for (let s = s0; s < s1; s += 2) { const a = p.at(s)[1], b = p.at(s + 2)[1], w = 2.3; if (a < .25) break; k.m(OPEN ? 'plank' : 'ply', OPEN ? 0x7a6248 : 0xc9955c).poly([p.off(s, w, 0), p.off(s + 2, w, 0), p.off(s + 2, -w, 0), p.off(s, -w, 0)].reverse()); for (const e of [-1, 1]) { k.m(OPEN ? 'plank' : 'ply', OPEN ? 0x7a6248 : 0xb98552); const q = [p.off(s, e * w, 0), p.off(s + 2, e * w, 0), p.off(s + 2, e * w, -Math.min(b, .9)), p.off(s, e * w, -Math.min(a, .9))]; k.poly(q, null, 1); if (Math.round((s - s0) / 2) % 4 === 0) { const c = p.off(s, e * 1.7, 0); k.m(OPEN ? 'plank' : 'ply', OPEN ? 0x7a6248 : 0xd2a068).box(.8, a, .8, c[0], 0, c[2]); } } } }
 function viaduct(k, p, s0, n, pit, pw) {
   const a = (pit - pw) / 2, rise = a * .95, hw = 2.75;
   for (let i = 0; i < n; i++) {

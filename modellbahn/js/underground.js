@@ -2,7 +2,7 @@
 // the gallery round the helix and the staging yard under Langenburg. Lamp light is baked into vertex
 // colours, so it costs one plain material and looks the same by day and in the evening.
 import * as THREE from 'three';
-import { Kit, mats, noise, clamp, rng, scaleOf } from './util.js';
+import { Kit, mats, noise, clamp, rng, scaleOf, OPEN } from './util.js';
 import { tunnels, soffit } from './layout.js';
 import * as B from './buildings.js';
 import * as V from './vehicles.js';
@@ -103,9 +103,9 @@ export function buildUnderground(P) {
     for (let i = 0; i < 6; i++) { const a = i / 6 * 2 * PI; lampAt(cx + Math.cos(a) * 25, yf + .6, cz + Math.sin(a) * 25, i % 2 ? BLUE : TEAL, 2.4, 6.5, 0); lampAt(cx + Math.cos(a + .5) * 24, 18, cz + Math.sin(a + .5) * 24, i % 2 ? AMB : WARM, 1, 7, 0); } }
 
   // ---- staging yard under the Langenburg board
-  { const X0 = -191.6, X1 = -60.6, Z1 = 254.4, yc = 17.6, wall = 0xb98a58; for (let x = X0; x < X1; x += 6) { const w = Math.min(6, X1 - x); k.m('ply', wall).poly([[x + w, 0, Z1], [x, 0, Z1], [x, yc, Z1], [x + w, yc, Z1]]); k.m('ply', 0xa87c4c); for (let z = 196; z < Z1; z += 6) k.poly([[x, yc, z], [x + w, yc, z], [x + w, yc, Math.min(Z1, z + 6)], [x, yc, Math.min(Z1, z + 6)]]); k.m('ply', wall); const zf = q => 196 + (-68 - q) / 124 * 12 + .1; if (x < -84 && x > -178) k.poly([[x, 0, zf(x)], [x + w, 0, zf(x + w)], [x + w, yc, zf(x + w)], [x, yc, zf(x)]]); }
-    for (let x = X0 + 8; x < X1; x += 15) k.m('ply', 0xc99a62).box(1.2, 2.2, 58, x, yc - 2.2, 225.6);
-    k.push(-60.4, 0, 247, -PI / 2); B.portal(k, { w: 17, h: 11, hw: 2.9, oh: 7.5, mat: 'brick', col: 0x9a6450, ring: 0xcabfa4, dark: 0, th: .3 }); k.pop(); k.m('ply', wall); for (let z = 178; z < Z1; z += 5) k.poly([[-60.6, z > 238 ? 10.6 : 0, z], [-60.6, z > 238 ? 10.6 : 0, Math.min(Z1, z + 5)], [-60.6, yc, Math.min(Z1, z + 5)], [-60.6, yc, z]]);
+  { const X0 = -191.6, X1 = -60.6, Z1 = 254.4, yc = 17.6, wall = 0xb98a58; for (let x = X0; x < X1; x += 6) { const w = Math.min(6, X1 - x); k.m(OPEN ? 'stone' : 'ply', OPEN ? 0x9a8f7c : wall).poly([[x + w, 0, Z1], [x, 0, Z1], [x, yc, Z1], [x + w, yc, Z1]]); k.m('ply', 0xa87c4c); for (let z = OPEN ? 208 : 196; z < Z1; z += 6) k.poly([[x, yc, z], [x + w, yc, z], [x + w, yc, Math.min(Z1, z + 6)], [x, yc, Math.min(Z1, z + 6)]]); k.m(OPEN ? 'stone' : 'ply', OPEN ? 0x9a8f7c : wall); const zf = q => 196 + (-68 - q) / 124 * 12 + .1; if (x < -84 && x > -178) k.poly([[x, 0, zf(x)], [x + w, 0, zf(x + w)], [x + w, yc, zf(x + w)], [x, yc, zf(x)]]); }
+    for (let x = X0 + 8; x < X1; x += 15) k.m('ply', 0xc99a62).box(1.2, 2.2, OPEN ? 46 : 58, x, yc - 2.2, OPEN ? 231.6 : 225.6);
+    k.push(-60.4, 0, 247, -PI / 2); B.portal(k, { w: 17, h: 11, hw: 2.9, oh: 7.5, mat: 'brick', col: 0x9a6450, ring: 0xcabfa4, dark: 0, th: .3 }); k.pop(); k.m(OPEN ? 'stone' : 'ply', OPEN ? 0x9a8f7c : wall); for (let z = 178; z < Z1; z += 5) k.poly([[-60.6, z > 238 ? 10.6 : 0, z], [-60.6, z > 238 ? 10.6 : 0, Math.min(Z1, z + 5)], [-60.6, yc, Math.min(Z1, z + 5)], [-60.6, yc, z]]);
     k.push(-60.9, 12.6, 247, -PI / 2); k.text('Schattenbahnhof', 12, 1.9, 0, 0, 0, { bg: '#efe6cc', fg: '#33241a' }); k.pop();
     for (const x of [-176, -152, -128, -104, -80]) for (const z of [216, 232]) { k.m('plain', 0xd8d8d4).box(12, .3, 1.1, x, yc - 2.7, z); k.m('lamp', 0xf4fbff).box(11, .26, .42, x, yc - 2.98, z); for (const o of [-4, 0, 4]) lampAt(x + o, yc - 3.6, z, COOL, 2.6, 8.5, 0); }
     for (const x of [-160, -120, -84]) { k.m('ply', 0xc99a62).box(1.8, yc, 1.8, x, 0, 217.4); k.m('ply', 0xc99a62).box(1.8, yc, 1.8, x, 0, 252.6); }

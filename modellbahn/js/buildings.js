@@ -46,7 +46,7 @@ export function roof(k, w, d, y, rh, ov = .8, mat = 'tile', col = 0x8a4636, o = 
     k.poly([[-hw, ye, e], [hw, ye, e], [hw, yt, 0], [-hw, yt, 0]]); k.poly([[hw, ye, -e], [-hw, ye, -e], [-hw, yt, 0], [hw, yt, 0]]);
   } else {
     const yh = yt - hh, zh = hd * hh / rh; // height where the hip starts
-    if (o.half) { k.poly([[-hw, ye, e], [hw, ye, e], [hw, yh, zh], [rx, yt, 0], [-rx, yt, 0], [-hw, yh, zh]]); k.poly([[hw, ye, -e], [-hw, ye, -e], [-hw, yh, -zh], [-rx, yt, 0], [rx, yt, 0], [hw, yh, -zh]]); k.poly([[hw, yh, zh], [hw, yh, -zh], [rx, yt, 0]]); k.poly([[-hw, yh, -zh], [-hw, yh, zh], [-rx, yt, 0]]); }
+    if (o.half) { k.poly([[-hw, ye, e], [hw, ye, e], [hw, yh, zh], [rx, yt, 0], [-rx, yt, 0], [-hw, yh, zh]]); k.poly([[hw, ye, -e], [-hw, ye, -e], [-hw, yh, -zh], [-rx, yt, 0], [rx, yt, 0], [hw, yh, -zh]]); k.poly([[hw, yh, zh], [hw, yh, -zh], [rx, yt, 0]], null, true); k.poly([[-hw, yh, -zh], [-hw, yh, zh], [-rx, yt, 0]], null, true); }
     else { k.poly([[-hw, ye, e], [hw, ye, e], [rx, yt, 0], [-rx, yt, 0]]); k.poly([[hw, ye, -e], [-hw, ye, -e], [-rx, yt, 0], [rx, yt, 0]]); k.poly([[hw, ye, e], [hw, ye, -e], [rx, yt, 0]]); k.poly([[-hw, ye, -e], [-hw, ye, e], [-rx, yt, 0]]); }
   }
   // underside and verge boards
