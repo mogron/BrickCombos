@@ -48,6 +48,7 @@ export function buildUnderground(P) {
       // floor: ballast from wall to wall with a drain along one side
       const f = (s, a) => { const q = p.off(s, a, fy); return q; };
       for (let j = 0; j < 6; j++) { const a = t.hw - j * t.hw / 3, b = a - t.hw / 3, c = [f(sa, a), f(sb, a), f(sb, b), f(sa, b)]; if (c.every(q => swallow(t.id, ...q))) continue; quad('gravel', j === 5 ? 0x5a5650 : 0x8a7c6c, c, [[0, 1, 0], [0, 1, 0], [0, 1, 0], [0, 1, 0]], c.map(q => [q[0] / 8, q[2] / 8]), c.map(q => .75 + .5 * noise(q[0] * 2, q[2] * 2))); }
+      if (STY[t.style][2] > .05) for (const e of [1, -1]) { const u = e * t.hw, v = e * (t.hw + 1.7), c = e > 0 ? [f(sa, v), f(sb, v), f(sb, u), f(sa, u)] : [f(sa, u), f(sb, u), f(sb, v), f(sa, v)]; if (c.some(q => inBore(q[0], q[1] + .2, q[2], ti, 0) || swallow(t.id, ...q) || inGrotto(...q))) continue; for (const q of c) q[1] -= .01; quad('gravel', 0x5a5146, c, [[0, 1, 0], [0, 1, 0], [0, 1, 0], [0, 1, 0]], c.map(q => [q[0] / 8, q[2] / 8]), [.8, .8, .8, .8]); } // under the foot of the uneven rock
       r0 = r1;
     }
     // ribs, lamps, cables, refuges

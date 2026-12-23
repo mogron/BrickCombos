@@ -39,6 +39,7 @@ export function height(x, z) {
 export const ground = (x, z) => inside(POLY, x, z) ? height(x, z) : 0;
 export const slope = (x, z) => Math.hypot(height(x + 1.5, z) - height(x - 1.5, z), height(x, z + 1.5) - height(x, z - 1.5)) / 3;
 
+const FIX = new Map();
 export function computeHeights(paths) {
   for (const p of Object.values(paths)) for (let s = 0; s <= p.len; s += 1) { const q = [...p.at(s)], c = lk(q[0], q[2]); (lane.get(c) || lane.set(c, []).get(c)).push(q); } bores = tunnels(paths);
   feats = GUIDES.map(g => ({ p: g.p, r: g.r }));
@@ -68,6 +69,9 @@ export function computeHeights(paths) {
   const at = (x0, x1, z0, z1, fn) => { for (let j = Math.max(0, Math.ceil((z0 - Z0) / G)); j <= Math.min(NZ - 1, (z1 - Z0) / G); j++) for (let i = Math.max(0, Math.ceil((x0 - X0) / G)); i <= Math.min(NX - 1, (x1 - X0) / G); i++) { const x = X0 + i * G, z = Z0 + j * G; if (!occupied(x, z, 1)) fn(j * NX + i, x, z); } };
   for (const [a, b, n, d, h] of FILL) at(Math.min(a[0], b[0]), Math.max(a[0], b[0]) + n[0] * d, Math.min(a[1], b[1]), Math.max(a[1], b[1]) + n[1] * d, q => { H[q] = Math.max(H[q], h); });
   at(184, 197.6, 60, 112, q => { H[q] = Math.min(H[q], .1); }); // level yard behind the warehouse
+  // No track may hang over a hole: where a cutting has eaten into its bed, put the bank back.
+  for (const p of Object.values(paths)) for (let s = 0; s <= p.len; s += 1) { const q = p.at(s); if (q[0] < -80 || offGround(p.id, q[0], q[2]) || height(q[0], q[2]) > q[1] - .5) continue; for (let i = Math.max(0, Math.ceil((q[0] - 9 - X0) / G)); i <= Math.min(NX - 1, (q[0] + 9 - X0) / G); i++) for (let j = Math.max(0, Math.ceil((q[2] - 9 - Z0) / G)); j <= Math.min(NZ - 1, (q[2] + 9 - Z0) / G); j++) { const x = X0 + i * G, z = Z0 + j * G, d = Math.hypot(x - q[0], z - q[2]), h = q[1] - Math.max(0, d - 3.4) * 1.5, n = j * NX + i; if (d < 9 && H[n] < h && !nearTrack(x, z, 3.5, H[n] - .5, h)) FIX.set(n, Math.max(FIX.get(n) ?? -99, h)); } }
+  for (const [n, h] of FIX) H[n] = h;
   // Climbing roads lie level from side to side.
   for (const L of [HILL_ROAD, VILLAGE_ROAD]) at(-216, 237, -256, 256, (q, x, z) => { let m = 1e9, h = 0; for (let i = 0; i + 1 < L.length; i++) { const [d, t] = segNear(x, z, L[i], L[i + 1]); if (d < m) { m = d; h = lerp(L[i][2], L[i + 1][2], t); } } if (m < 4.6) H[q] = lerp(h, H[q], clamp((m - 3) / 1.6, 0, 1)); });
 }
@@ -113,6 +117,7 @@ export function buildTerrain(paths, hq) {
     r *= .86; gg *= .88; b *= .82;
     if (n3 > .6) { const a = (n3 - .6) * 2; r = lerp(r, 82, a); gg = lerp(gg, 90, a); b = lerp(b, 46, a); }
     const bare = smooth(.8, 2.2, sl + (n2 - .5) * .9); if (bare > 0) { r = lerp(r, 158, bare * .7); gg = lerp(gg, 142, bare * .7); b = lerp(b, 112, bare * .7); }
+    if (OPEN) { const e = smooth(20, 2, Math.min(236 - wx, 255 - wz, wx > -78 ? wz + 255 : 99) + (n2 - .5) * 9) * (1 - bare); r = lerp(r, 113 + n3 * 6, e); gg = lerp(gg, 118 + n3 * 6, e); b = lerp(b, 58 + n3 * 4, e); } // the meadow outside comes in over the edge
     if (v <= 90 && occupied(wx + (n3 - .5) * .8, wz + (n4 - .5) * .8, 1)) { kind = 'ff0000'; const w = .85 + n2 * .2; r = 150 * w; gg = 134 * w; b = 114 * w; }
     if (v > 90) {
       const h = ((cls[k] > 200 ? 'ff' : cls[k] > 100 ? 'a0' : '00') + (cls[k + 1] > 200 ? 'ff' : cls[k + 1] > 90 ? '80' : '00') + (cls[k + 2] > 200 ? 'ff' : cls[k + 2] > 90 ? '80' : '00')), m = RGB[h] || RGB.ff0000;
@@ -142,7 +147,7 @@ export function buildTerrain(paths, hq) {
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D cut, sp, fib, tG, tV, tA, tC, tS, tR; uniform float fh; varying vec3 wp, wn;' + TRI).replace('#include <map_fragment>', `#include <map_fragment>
         { vec4 ct = texture2D(cut, vMapUv) * 48.; if (ct.a > 1. && wp.y > ct.r - 3. && wp.y < ct.g - 3.) discard; }
         vec4 w = texture2D(sp, vMapUv); float g = clamp(1. - w.r - w.g - w.b - w.a, 0., 1.); vec3 n = normalize(wn); float stp = smoothstep(.62, .42, n.y); vec2 q = wp.xz; vec3 tw = triW(n);
-        ${sh ? `float dist = length(vViewPosition); if (g < .55 || stp > .5 || dist > 190.) discard; vec2 qx = dFdx(wp.zy), qX = dFdy(wp.zy), qz = dFdx(wp.xy), qZ = dFdy(wp.xy), gx = dFdx(wp.xz), gy = dFdy(wp.xz); float jt = texture2D(tG, (wp.xz + wp.y) * .11).g * .5 - .1; if (max(tw.x, tw.z) > tw.y + jt) { if (tw.x > tw.z) { q = wp.zy; gx = qx; gy = qX; } else { q = wp.xy; gx = qz; gy = qZ; } } vec2 f = textureGrad(fib, q * .085 + fh * .006, gx * .085, gy * .085).rg; float len = .45 + .75 * textureGrad(tG, q * .021, gx * .021, gy * .021).g; if (f.r * len * smoothstep(190., 120., dist) < fh * .62) discard;
+        ${sh ? `float dist = length(vViewPosition); if (g < .55 || stp > .5 || dist > 190.) discard; vec2 qx = dFdx(wp.zy), qX = dFdy(wp.zy), qz = dFdx(wp.xy), qZ = dFdy(wp.xy), gx = dFdx(wp.xz), gy = dFdy(wp.xz); float jt = texture2D(tG, (wp.xz + wp.y) * .11).g * .5 - .1; if (max(tw.x, tw.z) > tw.y + jt) { if (tw.x > tw.z) { q = wp.zy; gx = qx; gy = qX; } else { q = wp.xy; gx = qz; gy = qZ; } } vec2 f = textureGrad(fib, q * .085 + fh * .006, gx * .085, gy * .085).rg; float len = .45 + .75 * textureGrad(tG, q * .021, gx * .021, gy * .021).g; if (f.r * len * smoothstep(190., 120., dist)${OPEN ? ' * smoothstep(0., 16., min(236. - wp.x, 255. - abs(wp.z)))' : ''} < fh * .62) discard;
         vec3 dt = tri(tG, wp, tw, .09) / .42; diffuseColor.rgb *= mix(vec3(1.), dt, .7) * (.62 + .75 * fh) * (.85 + .3 * f.g);` : `
         vec3 dt = tri(tG, wp, tw, .09) * g + tri(tV, wp, tw, .125) * w.r + ${OPEN ? 'vec3(dot(texture2D(tA, q * .1).rgb, vec3(.333))) * vec3(1.06, 1., .92)' : 'texture2D(tA, q * .1).rgb'} * w.g + texture2D(tC, q.yx * .18).rgb * w.b + mix(vec3(dot(texture2D(tS, q * .13).rgb, vec3(.6, .3, .1))), texture2D(tS, q * .13).rgb, .25) * w.a;
         dt /= max(g + w.r + w.g + w.b + w.a, .2) * .42; vec3 big = tri(tG, wp, tw, .017) / .42; diffuseColor.rgb *= dt * mix(vec3(1.), big, .45 * g + .12);
@@ -215,6 +220,9 @@ export function buildTerrain(paths, hq) {
     k.m('gravel', 0x8a7f6c); for (const [a, b] of [[[-218, -258], [-72, -252]], [[-218, -258], [-212, 258]], [[-218, 252], [-186, 258]]]) k.poly([[a[0], -.44, b[1]], [b[0], -.44, b[1]], [b[0], -.44, a[1]], [a[0], -.44, a[1]]]);
     for (let i = 1; i < 8; i++) { const [a, b] = [DPOLY[i], DPOLY[i + 1]], n = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / n * 3, uz = (b[1] - a[1]) / n * 3; k.poly([[a[0] - ux - uz, -.44, a[1] - uz + ux], [b[0] + ux - uz, -.44, b[1] + uz + ux], [b[0] + ux + uz, -.44, b[1] + uz - ux], [a[0] - ux + uz, -.44, a[1] - uz - ux]], null, true); }
     for (const [x, z, y0, w, d] of [[-192.3, 208, 11.6, 3.6, 3.6], [-190.8, 254.6, -6, 6.6, 6.4]]) { const t = height(Math.max(x, -191), clamp(z, 209, 254)) + .7; k.m('stone', 0xa99d86).box(w, t - y0, d, x, y0, z); k.m('ashlar', 0xc8bca2).box(w + .4, .5, d + .4, x, t, z); } }
+  if (OPEN && outer) { // a dark strip behind the seam to the open country closes every pinhole in it
+    k.m('plain', 0x3c4428); const y = (x, z) => Math.max(height(x, z), outer(x, z)) - .06, seam = (a, b, n) => { for (let i = 0; i < n; i++) { const p = [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n], q = [a[0] + (b[0] - a[0]) * (i + 1) / n, a[1] + (b[1] - a[1]) * (i + 1) / n], u = y(...p), v = y(...q); k.poly([[p[0], u - 6, p[1]], [q[0], v - 6, q[1]], [q[0], v, q[1]], [p[0], u, p[1]]], null, true); } };
+    seam([-70, -255], [92, -255], 100); seam([124, -255], [236, -255], 70); seam([236, -255], [236, 255], 300); seam([236, 255], [-60, 255], 180); }
   if (OPEN && outer) for (let x = -216; x < -190; x += 2) { const y = q => Math.max(-.6, outer(q, 255.4)) - .15; k.m('stone', 0xa99d86).poly([[x + 2, -2, 254.6], [x, -2, 254.6], [x, y(x), 254.6], [x + 2, y(x + 2), 254.6]], null, true); } // closes the slope beside the pier
   // the wall returns round the corner and dies into the slope
   if (OPEN) { const A = [-79.3, -172.2], C = [-50, -157], n = 20, L = Math.hypot(C[0] - A[0], C[1] - A[1]), nx = -(C[1] - A[1]) / L, nz = (C[0] - A[0]) / L, V = i => { const t = i / n, x = lerp(A[0], C[0], t), z = lerp(A[1], C[1], t), [ex, ez] = nearEdge(x, z); return [x, z, Math.max(height(ex - nx * 1.5, ez - nz * 1.5), height(ex, ez)) + .9, t * L / 10]; };
