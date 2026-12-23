@@ -1,6 +1,6 @@
 // Parametric H0 buildings. Local origin at ground level, front faces +z, ridge runs along x.
 import { Color } from 'three';
-import { scaleOf } from './util.js';
+import { scaleOf, OPEN } from './util.js';
 const PI = Math.PI;
 export function face(k, side, w, d, fn) {
   const [x, z, r] = { f: [0, d / 2, 0], b: [0, -d / 2, PI], r: [w / 2, 0, PI / 2], l: [-w / 2, 0, -PI / 2] }[side];
@@ -111,7 +111,7 @@ export function church(k) {
 function clock(k) { k.m('plain', 0x2f5fa0); const p = []; for (let i = 0; i < 12; i++) p.push([Math.cos(i * PI / 6) * .95, 14.9 + Math.sin(i * PI / 6) * .95, .2]); k.poly(p); k.m('plain', 0xf5e9c0); k.bar([0, 14.9, .24], [0, 15.6, .24], .1); k.bar([0, 14.9, .24], [.45, 14.7, .24], .12); }
 
 export function roundhouse(k, cx, cz, a0, n, step, r0 = 44, r1 = 74) {
-  const P = (r, a, y) => [cx + Math.sin(a) * r, y, cz - Math.cos(a) * r], hi = 12.4, hr = 20.5, ho = 10.5, rr = r0 + 10, W = ['brick', 0x7e4330], S = ['slate', 0x131110];
+  const P = (r, a, y) => [cx + Math.sin(a) * r, y, cz - Math.cos(a) * r], hi = 12.4, hr = 20.5, ho = 10.5, rr = r0 + 10, W = ['brick', 0x7e4330], S = ['slate', OPEN ? 0x3a3633 : 0x131110];
   for (let i = 0; i < n; i++) {
     const a = a0 + i * step, b = a + step, m = (a + b) / 2, g = .035;
     // portal piers, lintel, dark stall

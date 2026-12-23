@@ -14,7 +14,7 @@ export async function loadPhotos(aniso) {
 const stain = () => { const n = 128, d = new Uint8Array(n * n * 4), g = [4, 8, 16, 32, 64].map(c => [c, Float32Array.from({ length: c * c }, (_, i) => { const x = Math.sin(i * 12.9898 + c * 78.233) * 43758.5453; return x - Math.floor(x); })]);
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { let v = 0, a = .5; for (const [c, t] of g) { const X = x / n * c, Y = y / n * c, i = X | 0, j = Y | 0, u = X - i, w = Y - j, q = (p, r) => t[(p % c) + (r % c) * c]; v += a * ((q(i, j) * (1 - u) + q(i + 1, j) * u) * (1 - w) + (q(i, j + 1) * (1 - u) + q(i + 1, j + 1) * u) * w); a *= .6; } d.fill(Math.min(255, v / 1.153 * 255), (y * n + x) * 4, (y * n + x) * 4 + 3); d[(y * n + x) * 4 + 3] = 255; }
   const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; };
-export const U = { dirt: { value: stain() }, hTex: { value: null }, hm: { value: 0 }, aoK: { value: 1 }, pool: { value: 1 }, head: { value: 0 }, cave: { value: 0 } };
+export const U = { dirt: { value: stain() }, hTex: { value: null }, hm: { value: 0 }, aoK: { value: 1 }, pool: { value: 1 }, head: { value: 0 }, eve: { value: 0 }, cave: { value: 0 } };
 const BOX = [-222, -262, 464, 524]; // x0, z0, width, depth covered by the height map
 const POOLS = [[165, -95], [172, 40], [118, 150], [60, 225], [-70, 228], [0, -205], [118, -200], [-135, -150], [-150, -70]];
 const VERT = `

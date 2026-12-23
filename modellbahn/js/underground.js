@@ -14,7 +14,7 @@ const n3 = (x, y, z, f) => (noise(x * f + y * f * .7 + 31, z * f - y * f * .9 + 
 
 export function buildUnderground(P) {
   const T = tunnels(P), k = new Kit(77), L = [], glow = [], R = rng(5); k.j = .03;
-  const lampAt = (x, y, z, col = WARM, I = 1, r = 3.4, g = 1) => { L.push([x, y, z, col[0] * I, col[1] * I, col[2] * I, r]); if (g) glow.push([x, y, z, ...col, g]); };
+  const lampAt = (x, y, z, col = WARM, I = 1, r = 3.4, g = 1) => { L.push([x, y, z, col[0] * I, col[1] * I, col[2] * I, r, col === DAY]); if (g) glow.push([x, y, z, ...col, g]); };
 
   // ---- where the bores run, for cutting openings into each other and into the rooms
   const cell = new Map(), key = (x, z) => Math.floor(x / 4) * 4096 + Math.floor(z / 4);
@@ -43,7 +43,8 @@ export function buildUnderground(P) {
       for (let j = 0; j + 1 < pr.length; j++) {
         const c = [r0[j + 1], r1[j + 1], r1[j], r0[j]]; if (hx && c.every(q => q.a < -t.hw * .55 && q.h < 6.4)) continue;
         if (c.every(q => inBore(q.p[0], q.p[1], q.p[2], ti, .12) || swallow(t.id, ...q.p))) continue;
-        quad(st[0], st[1], c.map(q => q.p), c.map(q => q.n), c.map((q, w) => [(w === 0 || w === 3 ? sa : sb) / sc, q.v / sc]), c.map(q => q.c));
+        const cut = q => { if (!swallow(t.id, ...q.p)) return q.p; const [a, b] = t.id === 'MC' ? [HX0 + .06, HX1 - .06] : [P.MA.at(P.MA.nearest(GX0, -246).s)[0] + .06, P.MA.at(P.MA.nearest(GX1, -246).s)[0] - .06]; return [q.p[0] - a < b - q.p[0] ? a : b, q.p[1], q.p[2]]; }; // the lining ends in the plane of the portal, not in front of it
+        quad(st[0], st[1], c.map(cut), c.map(q => q.n), c.map((q, w) => [(w === 0 || w === 3 ? sa : sb) / sc, q.v / sc]), c.map(q => q.c));
       }
       // floor: ballast from wall to wall with a drain along one side
       const f = (s, a) => { const q = p.off(s, a, fy); return q; };
@@ -51,6 +52,8 @@ export function buildUnderground(P) {
       if (STY[t.style][2] > .05) for (const e of [1, -1]) { const u = e * t.hw, v = e * (t.hw + 1.7), c = e > 0 ? [f(sa, v), f(sb, v), f(sb, u), f(sa, u)] : [f(sa, u), f(sb, u), f(sb, v), f(sa, v)]; if (c.some(q => inBore(q[0], q[1] + .2, q[2], ti, 0) || swallow(t.id, ...q) || inGrotto(...q))) continue; for (const q of c) q[1] -= .01; quad('gravel', 0x5a5146, c, [[0, 1, 0], [0, 1, 0], [0, 1, 0], [0, 1, 0]], c.map(q => [q[0] / 8, q[2] / 8]), [.8, .8, .8, .8]); } // under the foot of the uneven rock
       r0 = r1;
     }
+    // front edge of the floor at both ends, where the next bore lies a little lower or higher
+    for (const s of [t.s0, t.s1]) { const v = t.hw + (STY[t.style][2] > .05 ? 1.7 : 0), a = p.off(s, -v, fy - .01), b = p.off(s, v, fy - .01), dn = q => [q[0], q[1] - .7, q[2]]; if ([a, b].some(q => swallow(t.id, ...q) || inGrotto(...q))) continue; k.m('gravel', 0x5a5146).poly([a, b, dn(b), dn(a)], null, true); }
     // ribs, lamps, cables, refuges
     const free = (s, a, h) => { const q = p.off(s, a, h); return !inBore(q[0], q[1], q[2], ti, .1) && !swallow(t.id, ...q); };
     const on = (s, fn) => { const q = p.at(s), d = p.dir(s); k.push(q[0], q[1], q[2], Math.atan2(d[0], d[1])); fn(); k.pop(); }; // local z = travel, +x = left of it
@@ -126,12 +129,12 @@ export function buildUnderground(P) {
   for (const m of src.children) {
     const n = m.material.name, G = m.geometry, A = ['position', 'normal', 'uv', 'color'].map(q => G.attributes[q]), S = [3, 3, 2, 3], out = {}, lit = !GLOW.has(n), ix = G.index.array;
     const vert = (i) => { const v = []; A.forEach((a, q) => { for (let c = 0; c < S[q]; c++) v.push(a.array[i * S[q] + c]); }); return v; }, mid = (a, b) => a.map((v, i) => (v + b[i]) / 2);
-    const shade = v => { if (v.lit) return v.lit; let r = .035, g2 = .034, b = .036; if (lit) { const l0 = lg.get(Math.floor(v[0] / LC) * 4096 + Math.floor(v[2] / LC)); if (l0) for (const l of l0) { const x = l[0] - v[0], y = l[1] - v[1], z = l[2] - v[2], d2 = x * x + y * y + z * z, lim = l[6] * 5.5; if (d2 > lim * lim) continue; const d = Math.sqrt(d2) + .001, w = 1 - d / lim, nl = (x * v[3] + y * v[4] + z * v[5]) / d, f = (.22 + .78 * Math.max(0, nl)) * w * w * 1.7 / (1 + d2 / (l[6] * l[6])); r += l[3] * f; g2 += l[4] * f; b += l[5] * f; } } else r = g2 = b = 1.5; return v.lit = [v[8] * r, v[9] * g2, v[10] * b]; };
-    const put = (a, b, c) => { const o = out[zone(a[0], a[2])] ||= { p: [], u: [], c: [] }; for (const v of [a, b, c]) { o.p.push(v[0], v[1], v[2]); o.u.push(v[6], v[7]); o.c.push(...shade(v)); } };
+    const shade = v => { if (v.lit) return v.lit; let r = .035, g2 = .034, b = .036; const D = v.day = [0, 0, 0]; if (lit) { const l0 = lg.get(Math.floor(v[0] / LC) * 4096 + Math.floor(v[2] / LC)); if (l0) for (const l of l0) { const x = l[0] - v[0], y = l[1] - v[1], z = l[2] - v[2], d2 = x * x + y * y + z * z, lim = l[6] * 5.5; if (d2 > lim * lim) continue; const d = Math.sqrt(d2) + .001, w = 1 - d / lim, nl = (x * v[3] + y * v[4] + z * v[5]) / d, f = (.22 + .78 * Math.max(0, nl)) * w * w * 1.7 / (1 + d2 / (l[6] * l[6])); r += l[3] * f; g2 += l[4] * f; b += l[5] * f; if (l[7]) { D[0] += v[8] * l[3] * f; D[1] += v[9] * l[4] * f; D[2] += v[10] * l[5] * f; } } } else r = g2 = b = 1.5; return v.lit = [v[8] * r, v[9] * g2, v[10] * b]; };
+    const put = (a, b, c) => { const o = out[zone(a[0], a[2])] ||= { p: [], u: [], c: [], d: [] }; for (const v of [a, b, c]) { o.p.push(v[0], v[1], v[2]); o.u.push(v[6], v[7]); o.c.push(...shade(v)); o.d.push(...v.day); } };
     const split = (a, b, c, dep) => { const e = [[a, b], [b, c], [c, a]].map(([u, v]) => (u[0] - v[0]) ** 2 + (u[1] - v[1]) ** 2 + (u[2] - v[2]) ** 2), M = Math.max(...e); if (dep > 9 || !lit || M < 5) return put(a, b, c); if (M === e[0]) { const q = mid(a, b); split(a, q, c, dep + 1); split(q, b, c, dep + 1); } else if (M === e[1]) { const q = mid(b, c); split(a, b, q, dep + 1); split(a, q, c, dep + 1); } else { const q = mid(c, a); split(a, b, q, dep + 1); split(q, b, c, dep + 1); } };
     const cache = new Map(), get = i => cache.get(i) || cache.set(i, vert(i)).get(i); for (let i = 0; i < ix.length; i += 3) split(get(ix[i]), get(ix[i + 1]), get(ix[i + 2]), 0);
     basics[n] ||= n === 'water' ? water(new THREE.MeshBasicMaterial({ map: m.material.map, vertexColors: true, name: 'under' })) : under(new THREE.MeshBasicMaterial({ map: m.material.map || null, vertexColors: true, name: 'under' }), lit);
-    for (const o of Object.values(out)) { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(o.u, 2)); q.setAttribute('color', new THREE.Float32BufferAttribute(o.c, 3)); const w = new THREE.Mesh(q, basics[n]); w.name = 'under'; w.matrixAutoUpdate = false; g.add(w); } G.dispose();
+    for (const o of Object.values(out)) { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(o.u, 2)); q.setAttribute('color', new THREE.Float32BufferAttribute(o.c, 3)); if (lit) q.setAttribute('day', new THREE.Float32BufferAttribute(o.d, 3)); const w = new THREE.Mesh(q, basics[n]); w.name = 'under'; w.matrixAutoUpdate = false; g.add(w); } G.dispose();
   }
   // halos round the lamps
   { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), r = x.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,.9)'); r.addColorStop(.15, 'rgba(255,255,255,.4)'); r.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = r; x.fillRect(0, 0, 64, 64); const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(glow.flatMap(v => v.slice(0, 3)), 3)); q.setAttribute('color', new THREE.Float32BufferAttribute(glow.flatMap(v => v.slice(3, 6)), 3)); const pts = new THREE.Points(q, new THREE.PointsMaterial({ map: new THREE.CanvasTexture(c), size: 5, vertexColors: true, transparent: true, opacity: .75, depthWrite: false, blending: THREE.AdditiveBlending })); pts.name = 'halo'; g.add(pts); }
@@ -149,7 +152,7 @@ function water(m) {
 }
 function under(m, lit) { // head lamp of the cab view on top of the baked light
   if (!lit) { m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vV;').replace('#include <project_vertex>', '#include <project_vertex>\nvV = mvPosition.xyz;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vV;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= .45 + .75 * abs(dot(normalize(cross(dFdx(vV), dFdy(vV))), normalize(vV)));'); }; }
-  if (lit) m.onBeforeCompile = s => { s.uniforms.head = U.head; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vV;').replace('#include <project_vertex>', '#include <project_vertex>\nvV = mvPosition.xyz;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vV; uniform float head;').replace('#include <color_fragment>', `#include <color_fragment>
+  if (lit) m.onBeforeCompile = s => { s.uniforms.head = U.head; s.uniforms.eve = U.eve; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vV; attribute vec3 day; uniform float eve;').replace('#include <project_vertex>', '#include <project_vertex>\nvV = mvPosition.xyz; vColor.rgb = max(vColor.rgb - day * eve * .97, vec3(0.)); /* daylight at the mouths goes with the evening */'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vV; uniform float head;').replace('#include <color_fragment>', `#include <color_fragment>
   { float d = length(vV), c = smoothstep(.72, .98, dot(vV / d, vec3(0., -.06, -.998))), n = abs(dot(normalize(cross(dFdx(vV), dFdy(vV))), vV / d)); vec3 base = min(vec3(.5), vColor.rgb / max(.02, max(vColor.r, max(vColor.g, vColor.b))) * .34); diffuseColor.rgb += diffuseColor.rgb / max(vec3(.02), vColor.rgb) * base * head * c * (.25 + .75 * n) * 60. / (90. + d * d) * vec3(1., .93, .8); }`); };
   m.customProgramCacheKey = () => 'under' + lit; return m;
 }
