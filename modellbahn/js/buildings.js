@@ -2,6 +2,7 @@
 import { Color } from 'three';
 import { scaleOf, OPEN, claim } from './util.js';
 const PI = Math.PI;
+export const CLOCKS = [], STANDING = []; // tower clocks (life.js turns the hands) and figures that stay in one place (life.js hands them umbrellas)
 export function face(k, side, w, d, fn) {
   const [x, z, r] = { f: [0, d / 2, 0], b: [0, -d / 2, PI], r: [w / 2, 0, PI / 2], l: [-w / 2, 0, -PI / 2] }[side];
   k.push(x, 0, z, r); fn(k); k.pop();
@@ -108,7 +109,7 @@ export function church(k) {
   k.m('plank', 0x4a3324).lathe([[0, 18.78], [4.4, 18.6]], 8); k.m('tile', 0xb23c30).lathe([[4.4, 18.6], [2.7, 20.6], [1.4, 26], [0, 34]], 8); k.m('plain', 0xd9b24a).box(.12, 2, .12, 0, 33.6, 0).box(.9, .12, .12, 0, 34.8, 0);
   face(k, 'l', 5.4, 5.4, () => door(k, 0, 1.5, 3, 0x6b4028)); k.pop();
 }
-function clock(k) { k.m('plain', 0x2f5fa0); const p = []; for (let i = 0; i < 12; i++) p.push([Math.cos(i * PI / 6) * .95, 14.9 + Math.sin(i * PI / 6) * .95, .2]); k.poly(p); k.m('plain', 0xf5e9c0); k.bar([0, 14.9, .24], [0, 15.6, .24], .1); k.bar([0, 14.9, .24], [.45, 14.7, .24], .12); }
+function clock(k) { k.m('plain', 0x2f5fa0); const p = []; for (let i = 0; i < 12; i++) p.push([Math.cos(i * PI / 6) * .95, 14.9 + Math.sin(i * PI / 6) * .95, .2]); k.poly(p); if (OPEN) { CLOCKS.push(k.M.clone()); return; } k.m('plain', 0xf5e9c0); k.bar([0, 14.9, .24], [0, 15.6, .24], .1); k.bar([0, 14.9, .24], [.45, 14.7, .24], .12); }
 
 export function roundhouse(k, cx, cz, a0, n, step, r0 = 44, r1 = 74) {
   const P = (r, a, y) => [cx + Math.sin(a) * r, y, cz - Math.cos(a) * r], hi = 12.4, hr = 20.5, ho = 10.5, rr = r0 + 10, W = ['brick', 0x7e4330], S = ['slate', OPEN ? 0x3a3633 : 0x131110];
@@ -169,7 +170,7 @@ export function portal(k, { w = 14, h = 14, hw = 3, oh = 7.6, mat = 'stone', col
 const ring = (x, y, z, a, b, n = 11) => Array.from({ length: n }, (_, i) => { const t = i / (n - 1) * 2 * PI; return [x + Math.sin(t) * a, y, z + Math.cos(t) * b]; });
 // H0 figure, 1.95 cm tall: tapered legs and coat, arms, head, hair or hat. Pose varies with position.
 export function person(k, x, y, z, ry = 0, top = 0x3a4a6a, leg = 0x2f2c2a, o = {}) {
-  const v = Math.abs(Math.sin(x * 12.9 + z * 7.3)), skirt = v > .62 && !o.hat, sw = (v - .5) * .3; k.push(x, y, z, ry, .96 + v * .1); const w0 = k.snap(), v2 = v * 13 % 1, coat = !skirt && v2 > .55; k.m('plain', 0x1d1a18);  for (const s of [-1, 1]) k.loft([ring(s * .1, 0, .05 - s * sw, .066, .16, 9), ring(s * .1, .05, .05 - s * sw, .066, .155, 9), ring(s * .1, .1, .01 - s * sw, .058, .09, 9), ring(s * .1, .14, -.02 - s * sw, .055, .06, 9)], 0);
+  const v = Math.abs(Math.sin(x * 12.9 + z * 7.3)), skirt = v > .62 && !o.hat, sw = (v - .5) * .3; k.push(x, y, z, ry, .96 + v * .1); if (OPEN) STANDING.push([k.M.elements[12], k.M.elements[13], k.M.elements[14], Math.atan2(k.M.elements[8], k.M.elements[10]), v]); const w0 = k.snap(), v2 = v * 13 % 1, coat = !skirt && v2 > .55; k.m('plain', 0x1d1a18);  for (const s of [-1, 1]) k.loft([ring(s * .1, 0, .05 - s * sw, .066, .16, 9), ring(s * .1, .05, .05 - s * sw, .066, .155, 9), ring(s * .1, .1, .01 - s * sw, .058, .09, 9), ring(s * .1, .14, -.02 - s * sw, .055, .06, 9)], 0);
   if (skirt) { k.m('plain', 0xc79a78); for (const s of [-1, 1]) k.loft([ring(s * .09, .05, 0, .05, .05, 6), ring(s * .09, .5, 0, .07, .07, 6)], 0); k.m('plain', top).loft([ring(0, .42, 0, .29, .24), ring(0, .8, 0, .22, .18), ring(0, 1.02, 0, .16, .12)], 0); }
   else { k.m('plain', leg); for (const s of [-1, 1]) k.loft([ring(s * .1, .04, -s * sw, .075, .085, 6), ring(s * .1, .5, -s * sw * .4, .085, .095, 6), ring(s * .085, .98, 0, .11, .13, 6)], 0); }
   k.m('plain', top).loft([ring(0, .88, 0, .19, .14), ring(0, 1.05, 0, .175, .13), ring(0, 1.38, .01, .225, .14), ring(0, 1.52, .01, .17, .11), ring(0, 1.57, 0, .07, .06)], 0);
@@ -181,7 +182,7 @@ export function person(k, x, y, z, ry = 0, top = 0x3a4a6a, leg = 0x2f2c2a, o = {
   const skin = [0xd8a88a, 0xcf9a7a, 0xe0b496][(v * 53 | 0) % 3], dk = m => new Color(skin).multiplyScalar(m).getHex(); k.m('plain', skin).loft([[1.5, .005, .052, .05], [1.6, .008, .05, .052], [1.615, .03, .058, .075], [1.65, .028, .078, .094], [1.7, .016, .09, .104], [1.745, .012, .094, .106], [1.8, .006, .093, .106], [1.86, 0, .075, .086], [1.895, -.004, .035, .04], [1.9, -.004, .005, .005]].map(([y, z, a, c]) => ring(0, y, z, a, c, 13)), 0);
   k.loft([[1.758, .11, .008, .008], [1.72, .122, .012, .014], [1.69, .128, .019, .02], [1.678, .118, .014, .012]].map(([y, z, a, c]) => ring(0, y, z, a, c, 7)).reverse(), 0); for (const s of [-1, 1]) k.loft([ring(s * .096, 1.685, .005, .008, .014, 7), ring(s * .102, 1.72, 0, .012, .024, 7), ring(s * .098, 1.755, -.004, .009, .018, 7)], 0);
   for (const s of [-1, 1]) { k.m('plain', dk(.72)).box(.04, .02, .006, s * .038, 1.722, .108); k.m('plain', 0xe9e2d6).box(.026, .011, .005, s * .038, 1.726, .112); k.m('plain', 0x2a1c16).box(.011, .012, .004, s * .038, 1.7255, .115).box(.042, .008, .008, s * .039, 1.752, .112); k.m('plain', dk(.93)).loft([ring(s * .05, 1.668, .088, .018, .014, 7), ring(s * .05, 1.69, .092, .022, .015, 7), ring(s * .05, 1.71, .09, .012, .01, 7)], 0); }
-  k.m('plain', skirt ? 0xa8443c : dk(.68)).box(.044, .01, .008, 0, 1.647, .114); if (v2 < .16 && !skirt) k.m('plain', 0x4a3426).box(.07, .016, .014, 0, 1.662, .118);
+  k.m('plain', skirt ? 0xa8443c : dk(.68)).box(.044, .01, .012, 0, 1.647, .121); if (v2 < .16 && !skirt) k.m('plain', 0x4a3426).box(.07, .016, .014, 0, 1.662, .122);
   const hc = o.hat ?? [0x3a2a20, 0x6b4a2a, 0x23201e, 0x9a7a4a][(v * 97 | 0) % 4]; k.m('plain', hc); if (v < .45 || o.hat) k.loft([ring(0, 1.79, 0, .172, .185, 15), ring(0, 1.802, 0, .17, .183, 15), ring(0, 1.808, 0, .115, .128, 15), ring(0, 1.9, 0, .106, .118, 15), ring(0, 1.935, 0, .085, .1, 15), ring(0, 1.925, 0, .01, .02, 15)], 0); else { k.loft([[skirt ? 1.6 : 1.68, -.045, .085, .072], [1.72, -.036, .102, .085], [1.785, -.022, .106, .1], [1.825, .002, .104, .12], [1.88, -.002, .084, .1], [1.92, -.006, .045, .055], [1.928, -.006, .005, .005]].map(([y, z, a, c]) => ring(0, y, z, a, c, 13)), 0); if (skirt && v2 < .5) k.loft([ring(0, 1.68, -.14, .02, .02, 8), ring(0, 1.72, -.145, .05, .045, 8), ring(0, 1.77, -.14, .045, .04, 8), ring(0, 1.8, -.13, .01, .01, 8)], 0); }
   if (v > .3 && v < .42) k.m('plain', 0x5a3524).box(.12, .3, .4, .36, .5, .05); k.wash(w0, { amt: .45, dust: .22, dy: .4, scale: 9 }); k.pop();
 }

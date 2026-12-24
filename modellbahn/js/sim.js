@@ -12,7 +12,7 @@ const KMH = 87 * .036; // cm/s on the layout to km/h at 1:87
 
 export class Sim {
   constructor(paths, scene, dyn) {
-    this.P = paths; this.scene = scene; this.E = {}; this.out = {}; this.inn = {}; this.pin = {}; this.trains = []; this.t = 0; this.dyn = dyn;
+    this.P = paths; this.scene = scene; this.E = {}; this.out = {}; this.inn = {}; this.pin = {}; this.trains = []; this.t = 0; this.dyn = dyn; this.ahead = 55;
     for (const [id, a, b] of G) { const e = this.E[id] = { id, a, b, p: paths[id], len: paths[id].len, own: null, used: 0 }; (this.out[a] ||= []).push(e); (this.inn[b] ||= []).push(e); }
     const S = (id, x, z, halt) => { this.E[id].halt = { s: paths[id].nearest(x, z).s, halt }; };
     S('T1', 150, -96); S('T2', 163.5, -14); S('T3', 169.5, -14); S('V1', 34, -188); S('V2', 34, -181); S('L1', 62, 168); S('L2', 62, 175); S('U1', 30, 226);
@@ -35,11 +35,11 @@ export class Sim {
   total(t) { let s = 0; for (const e of t.trail) s += e.len; return s; }
   locate(t, s, out) { let i = 0; while (i < t.trail.length - 1 && s > t.trail[i].len) { s -= t.trail[i].len; i++; } return t.trail[i].p.at(clamp(s, 0, t.trail[i].len), out); }
   edgeAt(t, s) { let i = 0; while (i < t.trail.length - 1 && s > t.trail[i].len) { s -= t.trail[i].len; i++; } return [t.trail[i], s]; }
-  choose(list, node, t) { const pin = this.pin[node]; const free = list.filter(e => (!e.own || e.own === t) && !t.trail.includes(e) && (!pin || !TURNOUTS[node]?.opts.includes(e.id) || e.id === pin)); if (!free.length) return null; free.sort((a, b) => a.used - b.used); return free[0]; }
+  choose(list, node, t) { const pin = this.pin[node]; const free = list.filter(e => (!e.own || e.own === t) && !t.trail.includes(e) && (!pin || !TURNOUTS[node]?.opts.includes(e.id) || e.id === pin)); if (!free.length) return null; const w = e => t.prefer?.includes(e.id) ? 0 : 1; free.sort((a, b) => w(a) - w(b) || a.used - b.used); return free[0]; }
   step(dt) {
     this.t += dt;
     for (const t of this.trains) this.move(t, dt);
-    for (const c of this.cross) { let on = false; for (const t of this.trains) { let base = 0; for (const e of t.trail) { for (const [id, s] of c.pts) if (e.id === id) { const d = base + s; if (d > t.head - t.len - 6 && d < t.head + 55 || (t.dir < 0 && d > t.head - t.len - 55 && d < t.head)) on = true; } base += e.len; } } c.v += this.crossSet ? clamp((on ? 1 : 0) - c.v, -dt * .5, dt * .5) : on ? 1 : 0; c.arms.forEach(a => a.rotation.z = (1 - c.v) * 1.35); } this.crossSet = true;
+    for (const c of this.cross) { let on = false; for (const t of this.trains) { let base = 0; for (const e of t.trail) { for (const [id, s] of c.pts) if (e.id === id) { const d = base + s; if (d > t.head - t.len - 6 && d < t.head + this.ahead || (t.dir < 0 && d > t.head - t.len - this.ahead && d < t.head)) on = true; } base += e.len; } } c.on = on; c.v += this.crossSet ? clamp((on ? 1 : 0) - c.v, -dt * .5, dt * .5) : on ? 1 : 0; c.arms.forEach(a => a.rotation.z = (1 - c.v) * 1.35); } this.crossSet = true;
     for (const s of this.semArms) { const id = s.id === 'T2b' ? 'M2a' : s.id === 'x' ? 'M1b' : s.id, e = this.E[id], go = e?.own && (e.own.trail[e.own.trail.length - 1] !== e) && Math.abs(e.own.v) > .2; s.v += clamp((go ? 1 : 0) - s.v, -dt * 1.6, dt * 1.6); s.a.rotation.z = s.v * .78; }
     if (this.table) { if (this.t > (this.nextTurn || 25)) { this.nextTurn = this.t + 40; this.tableT = -Math.PI / 2 + (-35 + 13 * (Math.random() * 6 | 0)) * Math.PI / 180 + (Math.random() < .3 ? Math.PI : 0); } const d = this.tableT - this.tableA; this.tableA += clamp(d, -dt * .12, dt * .12); this.table.rotation.y = -this.tableA; }
     this.smoke.step(dt);
