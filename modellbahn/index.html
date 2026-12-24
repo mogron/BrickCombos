@@ -75,6 +75,18 @@ h1,h2,.lab{font-family:"Barlow Condensed","DIN Condensed","Arial Narrow",Arial,s
 #bar{height:12px;width:min(420px,80vw);margin:auto;background:#7a4a1e55;border-radius:6px;overflow:hidden}
 #bar i{display:block;height:100%;width:4%;background:var(--strip)}
 #load.off{opacity:0;pointer-events:none}
+.go{background:var(--red);color:#fff;box-shadow:0 0 0 2px var(--red2) inset,0 2px 6px #0008}.go svg{width:12px;height:14px;fill:currentColor;margin-right:8px;vertical-align:-1px}
+#film{position:fixed;inset:0;color:#fff;cursor:none;touch-action:none;user-select:none;-webkit-user-select:none}#film.awake{cursor:auto}
+#film::before,#film::after{content:"";position:absolute;left:0;right:0;height:var(--bar);background:#000;animation:bar 1.2s ease-out}#film::before{top:0;--from:-100%}#film::after{bottom:0;--from:100%}
+#film{--bar:max(env(safe-area-inset-bottom),8.5vh)}
+@keyframes bar{from{transform:translateY(var(--from))}}
+#fveil{position:absolute;inset:0;background:#000;pointer-events:none}
+#fcap{position:absolute;left:max(6vw,env(safe-area-inset-left));right:6vw;bottom:calc(var(--bar) + 4.5vh);pointer-events:none;opacity:0;text-shadow:0 1px 3px #000c,0 0 18px #0009}
+#fcap b{display:block;font:600 clamp(28px,4.2vmin,46px)/1.05 "Barlow Condensed","Arial Narrow",Arial,sans-serif;letter-spacing:.01em}#fcap span{display:block;margin-top:4px;font-size:clamp(17px,2.2vmin,23px);line-height:1.3;text-wrap:balance}
+#fcap.big{bottom:auto;top:50%;transform:translateY(-50%);left:6vw;text-align:center}#fcap.big b{font-size:clamp(42px,9vmin,92px)}#fcap.big span{font-size:clamp(18px,2.8vmin,28px)}
+#fkeys{position:absolute;top:max(calc(var(--bar) + 10px),env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));display:flex;gap:8px;opacity:0;transition:opacity .5s}#film.awake #fkeys{opacity:1}#film:not(.awake) #fkeys{pointer-events:none}
+#fpau[aria-pressed=true] .on,#fpau[aria-pressed=false] .off,#fsnd[aria-pressed=true] .off,#fsnd[aria-pressed=false] .on{display:none}#fkeys .ic[aria-pressed]{background:var(--dark);color:var(--strip)}
+body.filming :is(#top,.card,#tabs,#bio){display:none!important}
 [hidden]{display:none!important}
 @media (max-width:760px),(max-height:560px){
  #top{flex-wrap:wrap}#views{order:2;flex-basis:100%}#tools{margin-left:auto}
@@ -86,7 +98,7 @@ h1,h2,.lab{font-family:"Barlow Condensed","DIN Condensed","Arial Narrow",Arial,s
  #plan,#cab{left:12px;right:12px;width:auto;max-width:440px;margin:auto}
 }
 @media (max-height:560px){#plan,#cab{max-width:360px;margin:0 0 0 auto;max-height:calc(100% - 76px);overflow:auto}#top{padding-top:6px}}
-@media (prefers-reduced-motion:reduce){#load{transition:none}}
+@media (prefers-reduced-motion:reduce){#load,#fkeys{transition:none}#film::before,#film::after{animation:none}}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>
@@ -106,9 +118,13 @@ h1,h2,.lab{font-family:"Barlow Condensed","DIN Condensed","Arial Narrow",Arial,s
 <input id="thr" type="range" min="0" max="100" value="70" aria-label="Speed">
 <div class="keys"><button id="dir">Reverse</button><button id="stop">Stop</button><button id="whi">Whistle</button><button id="fol" aria-pressed="false">Follow</button><button id="rid" aria-pressed="false">Cab ride</button><button id="sta" aria-pressed="true">Halts</button></div></section>
 <nav id="tabs"><button data-t="cab">Drive</button><button data-t="plan">Track plan</button><button data-t="none">Hide</button></nav>
+<section id="film" aria-label="Film" hidden><div id="fveil"></div><div id="fcap" aria-live="polite"><b></b><span></span></div><div id="fkeys">
+<button class="ic" id="fpau" aria-pressed="false" aria-label="Pause" title="Pause"><svg viewBox="0 0 24 24"><path class="on" d="M9 6v12M15 6v12"/><path class="off" d="M8 5v14l11-7z"/></svg></button>
+<button class="ic" id="fsnd" aria-pressed="true" aria-label="Sound" title="Sound"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="on" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path class="off" d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg></button>
+<button class="ic" id="fend" aria-label="End the film" title="End the film"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></section>
 <dialog id="info"><h1>Model railway in open country</h1>
 <p>A walk-in reconstruction of an H0 (1:87) layout that runs around all four walls of an attic. It was modelled from 49 photos and a short video, and most of its surfaces (stone, gravel, grass, foliage, tiles, wood, sky) are cut from those photos.</p>
-<p>In this version the attic has gone and the railway runs through open country: river, lake, woods, fields, villages and a castle. All of that is invented. The layout itself is unchanged, and you can put it back in the attic under Graphics.</p><p>The country is inhabited, and the day goes by: an hour takes a little over a minute. The villagers have homes, jobs and plans. They walk to the station, take the train, fish, sit in the beer garden and go home when the windows light up. <b>Tap a person</b>, or the plate <b>Villager</b>, to walk along. The clock takes you to the next part of the day, the cloud brings a shower. Cars wait at the closed barriers, children wave at the trains, and birds take off when you whistle.</p><h2>Getting around</h2><ul><li>Drag to turn, pinch or scroll to zoom, drag with two fingers or the right mouse button to move.</li><li>The plates along the top jump to places on the layout.</li><li>Pick a train on the red throttle, then drive, follow it or ride in the cab. “Halts” makes it stop at stations.</li><li>The speaker switches the sound on: engine, wheels over the rail joints, whistle and an echo underground.</li><li>Four plates lead underground: Hidden halt, Grotto, Spiral shaft and Hidden yard.</li><li>Keys: up and down for speed, space to stop, H for the whistle.</li></ul>
+<p>In this version the attic has gone and the railway runs through open country: river, lake, woods, fields, villages and a castle. All of that is invented. The layout itself is unchanged, and you can put it back in the attic under Graphics.</p><p>The country is inhabited, and the day goes by: an hour takes a little over a minute. The villagers have homes, jobs and plans. They walk to the station, take the train, fish, sit in the beer garden and go home when the windows light up. <b>Tap a person</b>, or the plate <b>Villager</b>, to walk along. The clock takes you to the next part of the day, the cloud brings a shower. Cars wait at the closed barriers, children wave at the trains, and birds take off when you whistle.</p><h2>Getting around</h2><ul><li><b>Film</b> flies you through a whole day in two and a half minutes, with music. Move the mouse or tap to pause or leave.</li><li>Drag to turn, pinch or scroll to zoom, drag with two fingers or the right mouse button to move.</li><li>The plates along the top jump to places on the layout.</li><li>Pick a train on the red throttle, then drive, follow it or ride in the cab. “Halts” makes it stop at stations.</li><li>The speaker switches the sound on: engine, wheels over the rail joints, whistle and an echo underground.</li><li>Four plates lead underground: Hidden halt, Grotto, Spiral shaft and Hidden yard.</li><li>Keys: up and down for speed, space to stop, H for the whistle.</li></ul>
 <h2>What is guesswork</h2><ul><li>Dimensions are estimated by eye, assuming H0 track and buildings.</li><li>Hidden track was not photographed. The connection under Langenburg, the helix and the ramp behind the depot are assumptions, and everything underground (halt, dripstone grotto, spiral shaft, yard) is invented.</li><li>Some signs could not be read, so the main station is just called “Bahnhof”.</li><li>Which trains run where is invented. The types follow the photos and the labels on the control desk.</li></ul>
 <h2>Settings</h2><p id="timerow"><label><input type="checkbox" id="time"> Let the day go by</label></p><p><label><input type="checkbox" id="attic"> Show it in the attic, as in the photos (reloads)</label></p><p><label><input type="checkbox" id="hq"> Sharper picture (needs a faster device)</label></p><p>Running at <span id="fps">…</span></p><button id="close">Close</button></dialog>
 <div id="load"><h1>Model railway in open country</h1><p id="msg">Laying track…</p><div id="bar"><i></i></div></div>
