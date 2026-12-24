@@ -1,5 +1,6 @@
 // Shared helpers: random numbers, noise, procedural textures and the Kit geometry batcher.
 import * as THREE from 'three';
+import { reach } from './detail.js';
 import { photo } from './look.js';
 
 export function rng(seed) {
@@ -149,10 +150,19 @@ const defs = {
 };
 // Vertex tints mean "average colour of the surface", so each texture is divided by its own mean.
 const mean = c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let s = 0; for (let i = 0; i < d.length; i += 16) s += Math.pow(d[i + 1] / 255, 2.2); return s / (d.length / 16); };
-const BOOST = { brick: 1.35 }, GAIN = { plain: 1.05, gloss: 1, coal: 1 / .3 };
+export const GAIN = { plain: 1.05, gloss: 1, coal: 1 / .3 };
+const BOOST = { brick: 1.35 };
 const DUST = new THREE.Color(0x86604e);
 export const mats = {}, scaleOf = {};
+// Matt, glossy and metal paint, glass and lamps in one material, so that a model is one drawing command instead of three: roughness and metalness come with every corner, in place of the texture position.
+const PAINT = { plain: [.82, 0], gloss: [.3, 0], chrome: [.34, .75], glass: [.12, 0], lamp: [.5, 2] }; // 2: shines
+function paint() {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, name: 'paint' }); m.userData.lamp = { value: 0 };
+  m.onBeforeCompile = s => { s.uniforms.lampE = m.userData.lamp; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vRM;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRM = uv;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vRM; uniform float lampE;').replace('#include <emissivemap_fragment>', 'if (vRM.y > 1.5) totalEmissiveRadiance += vec3(1., .694, .352) * lampE;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vRM.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vRM.y > 1.5 ? 0. : vRM.y;'); };
+  m.customProgramCacheKey = () => 'paint'; return m;
+}
 export function initMaterials(hq) {
+  mats.paint = paint();
   for (const [n, [src, s, rough, bump, o = {}]] of Object.entries(defs)) {
     scaleOf[n] = s; const p = { vertexColors: true, name: n };
     if (typeof src === 'string') { p.map = photo[src]; GAIN[n] ??= 1 / .42; } else if (o.map) p.map = o.map; else if (src) { const c = src(); p.map = tex(c); GAIN[n] = (BOOST[n] || 1) / mean(c); }
@@ -261,8 +271,9 @@ export class Kit {
     this.j = j; return this.m(mt, c);
   }
   build(o = {}) {
-    const g = new THREE.Group();
-    for (const [n, b] of Object.entries(this.b)) {
+    const g = new THREE.Group(), P = { p: [], n: [], u: [], c: [], i: [] }, all = { paint: P }, add = (to, from) => { for (let i = 0; i < from.length; i++) to.push(from[i]); };
+    for (const [n, b] of Object.entries(this.b)) { const f = PAINT[n]; if (!f || o.apart && (n === 'lamp' || n === 'glass')) { all[n] = b; continue; } const at = P.p.length / 3; add(P.p, b.p); add(P.n, b.n); add(P.c, b.c); for (let i = 0; i < b.p.length / 3; i++) P.u.push(f[0], f[1]); for (let i = 0; i < b.i.length; i++) P.i.push(b.i[i] + at); }
+    for (const [n, b] of Object.entries(all)) {
       if (!b.i.length) continue;
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3));
@@ -275,16 +286,16 @@ export class Kit {
 }
 
 // Cuts big static meshes into squares, so that what lies outside the view is not drawn; parts smaller than a pixel from afar are kept apart and left out there.
-export function quarter(root, size = 150, fine = .3, reach = 300) {
+export function quarter(root, size = 160, tiers = [[.3, 200], [.55, 340], [1.1, 700]]) {
   const L = []; root.updateMatrixWorld(true); root.traverse(m => { if (m.isMesh && !m.isInstancedMesh && m.geometry.index?.count > 36000 && !Array.isArray(m.material)) L.push(m); }); const small = [];
   for (const m of L) {
-    const g = m.geometry, p = g.attributes.position.array, ix = g.index.array, cells = new Map(), F = fine * fine;
-    for (let i = 0; i < ix.length; i += 3) { const a = ix[i] * 3, b = ix[i + 1] * 3, c = ix[i + 2] * 3, e = (u, v) => (p[u] - p[v]) ** 2 + (p[u + 1] - p[v + 1]) ** 2 + (p[u + 2] - p[v + 2]) ** 2, k = Math.floor(p[a] / size) + '|' + Math.floor(p[a + 2] / size) + (Math.max(e(a, b), e(b, c), e(c, a)) < F ? 's' : ''); let l = cells.get(k); if (!l) cells.set(k, l = []); l.push(ix[i], ix[i + 1], ix[i + 2]); }
+    const g = m.geometry, p = g.attributes.position.array, ix = g.index.array, cells = new Map();
+    for (let i = 0; i < ix.length; i += 3) { const a = ix[i] * 3, b = ix[i + 1] * 3, c = ix[i + 2] * 3, e = (u, v) => (p[u] - p[v]) ** 2 + (p[u + 1] - p[v + 1]) ** 2 + (p[u + 2] - p[v + 2]) ** 2, k = Math.floor(p[a] / size) + '|' + Math.floor(p[a + 2] / size), w = Math.sqrt(Math.max(e(a, b), e(b, c), e(c, a))), tier = tiers.findIndex(q => w < q[0]); const ky = k + '|' + tier; let l = cells.get(ky); if (!l) cells.set(ky, l = []); l.push(ix[i], ix[i + 1], ix[i + 2]); }
     for (const [k, l] of cells) { const q = new THREE.BufferGeometry(); for (const n in g.attributes) q.setAttribute(n, g.attributes[n]); q.setIndex(l); const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (const i of l) for (let d = 0; d < 3; d++) { const v = p[i * 3 + d]; if (v < lo[d]) lo[d] = v; if (v > hi[d]) hi[d] = v; } q.boundingSphere = new THREE.Sphere(new THREE.Vector3((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2), Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2);
-      const o = new THREE.Mesh(q, m.material); o.name = m.name; o.castShadow = m.castShadow; o.receiveShadow = m.receiveShadow; o.renderOrder = m.renderOrder; o.position.copy(m.position); o.quaternion.copy(m.quaternion); o.scale.copy(m.scale); m.parent.add(o); if (k.endsWith('s')) small.push(o); }
+      const o = new THREE.Mesh(q, m.material); o.name = m.name; o.castShadow = m.castShadow; o.receiveShadow = m.receiveShadow; o.renderOrder = m.renderOrder; o.position.copy(m.position); o.quaternion.copy(m.quaternion); o.scale.copy(m.scale); m.parent.add(o); const tier = +k.split('|')[2]; if (tier >= 0) small.push([o, tiers[tier][1]]); }
     m.parent.remove(m);
   }
-  const c = new THREE.Vector3(); return eye => { for (const o of small) { const b = o.geometry.boundingSphere; o.visible = eye.distanceTo(c.copy(b.center).applyMatrix4(o.matrixWorld)) - b.radius < reach; } };
+  const c = new THREE.Vector3(); return eye => { for (const [o, far] of small) { const b = o.geometry.boundingSphere; o.visible = eye.distanceTo(c.copy(b.center).applyMatrix4(o.matrixWorld)) - b.radius < far * reach.k; } };
 }
 
 // Footprints of all houses, so that no tree crown grows through a wall or a roof.

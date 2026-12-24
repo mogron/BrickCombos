@@ -4,6 +4,7 @@ import { rng, noise, canvas, clamp, lerp, OPEN, inHouse } from './util.js';
 import { photo } from './look.js';
 import { height, slope, inside, occupied, nearTrack } from './terrain.js';
 import { lakeR } from './world.js';
+import { thin } from './detail.js';
 
 function grassTex() { // a tuft of blades
   const s = 256, c = canvas(s), g = c.getContext('2d'), r = rng(22); g.fillStyle = 'rgb(150,150,130)';
@@ -42,10 +43,7 @@ function crown(seed, cards, lobes, size) {
   const b = g.build(); b.setAttribute('ctr', new THREE.Float32BufferAttribute(ctr, 3)); b.setAttribute('off', new THREE.Float32BufferAttribute(off, 2)); return b;
 }
 // From afar a crown needs fewer, larger puffs: the first part of the same list, spread evenly over the limbs.
-const LOD = [];
 function sparse(g, part) { const q = new THREE.BufferGeometry(), n = Math.ceil(g.index.count / 6 * part), o = g.attributes.off.clone(), k = Math.pow(1 / part, .42); for (let i = 0; i < o.array.length; i++) o.array[i] *= k; for (const a in g.attributes) q.setAttribute(a, a === 'off' ? o : g.attributes[a]); q.setIndex(g.index); q.setDrawRange(0, n * 6); q.boundingSphere = g.boundingSphere; return q; }
-const thin = (im, wood, near, steps) => LOD.push({ im, wood, near, steps, at: -1 });
-export function treeDetail(c) { for (const t of LOD) { const b = t.im.boundingSphere, d = Math.max(0, c.distanceTo(b.center) - b.radius); let k = 0; for (let i = 0; i < t.steps.length; i++) if (d > t.steps[i][0] * (t.at > i ? .94 : 1)) k = i + 1; if (k !== t.at) { t.at = k; t.im.geometry = k ? t.steps[k - 1][1] : t.near; if (t.wood) t.wood.visible = !k; } } }
 // Growth habit of the hand-made trees: a slightly crooked stem, bare limbs, a separate clump of foam at every limb end with air between.
 function habit(seed, n, y0, reach, rad, flat = .7) {
   const r = rng(seed), lobes = [], p = [], I = [], sway = [(r() - .5) * .07, r() * 6, (r() - .5) * .07], stem = y => V(Math.sin(y * 4 + sway[1]) * sway[0] * y * 1.6, y, Math.cos(y * 3 + sway[1]) * sway[2] * y * 1.6);
@@ -57,13 +55,14 @@ function habit(seed, n, y0, reach, rad, flat = .7) {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(I); g.computeVertexNormals(); return { lobes, wood: g };
 }
-function conifer(seed, tiers, base) { // whorls of drooping needle branches, each a bent strip
+function conifer(seed, tiers, base, few = 1, plain = 0) { // whorls of drooping needle branches, each a bent strip
   const g = new Geo(), r = rng(seed);
   for (let i = 0; i < tiers; i++) {
-    const t = i / (tiers - 1), y = lerp(base, .95, Math.pow(t, .92)), w = lerp(.27, .05, Math.pow(t, .95)), m = t > .8 ? 7 : t > .5 ? 10 : 14, o = i * 2.4;
+    const t = i / (tiers - 1), y = lerp(base, .95, Math.pow(t, .92)), w = lerp(.27, .05, Math.pow(t, .95)), m = Math.max(4, Math.round((t > .8 ? 7 : t > .5 ? 10 : 14) * few)), o = i * 2.4;
     for (let k = 0; k < m; k++) {
-      const a = o + (k + (r() - .5) * .5) / m * 6.283, c = Math.cos(a), s = Math.sin(a), L = w * (.74 + r() * .42), hw = L * (.2 + r() * .1) + .014, tw = (r() - .5) * .5;
+      const a = o + (k + (r() - .5) * .5) / m * 6.283, c = Math.cos(a), s = Math.sin(a), L = w * (.74 + r() * .42), hw = (L * (.2 + r() * .1) + .014) * Math.pow(few, -.75), tw = (r() - .5) * .5;
       const yj = (r() - .5) * .05 * (1 - t), P = (f, dy, q) => V(c * L * f - s * hw * q, y + yj + dy * L + tw * hw * q, s * L * f + c * hw * q), n = V(c * .6, 1, s * .6).normalize(), sh = .85 + .35 * t + r() * .4;
+      if (plain) { g.quad(P(0, .2, 1), P(0, .2, -1), P(1.03, -.36, -1), P(1.03, -.36, 1), n, sh * 1.7, [0, 0, 1, 1]); continue; }
       g.quad(P(0, .2, 1), P(0, .2, -1), P(.55, -.2, -1), P(.55, -.2, 1), n, sh, [0, 0, 1, .55]); g.quad(P(.55, -.2, 1), P(.55, -.2, -1), P(1.03, -.36, -1), P(1.03, -.36, 1), n, sh * 2.5, [0, .55, 1, 1]);
     }
   }
@@ -120,9 +119,9 @@ export function lowTrees(list, r) {
   const skirts = (S, T = 5, n = 5) => { const o = new Geo(); for (const [x, z, h] of S) for (let i = 0; i < T; i++) { const y = i * .85 / T * h, w = (.27 - i * .23 / T) * (h + .15); for (let k = 0; k < n; k++) { const a = (k + i * .5) / n * 6.283, b = a + 6.283 / n, P = (t, s, dy) => V(x + Math.cos(t) * s, y + dy, z + Math.sin(t) * s), N = t => V(Math.cos(t), .75, Math.sin(t)).normalize(), c = .7 + i * .65 / T + [0, .36, .13][T % 3 && T < 3 ? T : 0], H = [0, 1.13, .72][T % 3 && T < 3 ? T : 0] * h || 1.7 / T * h; o.quad(P(a, w, .02), P(b, w, .02), P(b, w * .12, H), P(a, w * .12, H), [N(a), N(b), N(b), N(a)], c, [0, 1, 1, 0]); } } return o.build(); };
   const defs = { tree: [crown(71, 15, blob(3, 6, .2, .22, .82, .2), .5), mL0], tree2: [crown(72, 15, blob(4, 7, .24, .2, .8, .19), .47), mL0], grove: [crown(73, 11, [[0, .5, 0, .3, .3], [.6, .4, .1, .3, .3], [-.5, .42, .35, .3, .3], [-.2, .45, -.6, .3, .3], [.45, .38, -.5, .28, .28], [.3, .4, .6, .28, .28]], .82), mL0], fir: [skirts([[0, 0, 1]]), mN0], firs: [skirts([[0, 0, 1], [.5, .2, .85], [-.4, .4, .92], [-.15, -.5, .8]], 3, 4), mN0] };
   const half = { tree: sparse(defs.tree[0], .6), tree2: sparse(defs.tree2[0], .6), grove: sparse(defs.grove[0], .64), fir: skirts([[0, 0, 1]], 3, 4), firs: skirts([[0, 0, 1], [.5, .2, .85], [-.4, .4, .92], [-.15, -.5, .8]], 2, 3), far: skirts([[0, 0, 1], [.5, .2, .85], [-.4, .4, .92], [-.15, -.5, .8]], 1, 3) };
-  const cells = {}; for (const t of list) { const k = t[4] === 'tree' && r() < .5 ? 'tree2' : t[4], c = Math.hypot(t[0], t[2]) > 820 ? 700 : 280; (cells[k + '|' + c + '|' + Math.floor(t[0] / c) + '|' + Math.floor(t[2] / c)] ||= []).push(t); }
+  const cells = {}; for (const t of list) { const c = Math.hypot(t[0], t[2]) > 820 ? 700 : 340, k = t[4] === 'tree' && r() < .5 && c < 700 ? 'tree2' : t[4]; (cells[k + '|' + c + '|' + Math.floor(t[0] / c) + '|' + Math.floor(t[2] / c)] ||= []).push(t); }
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = V(0, 1, 0);
-  for (const [k, L] of Object.entries(cells)) { const n = k.split('|')[0], im = new THREE.InstancedMesh(defs[n][0], defs[n][1], L.length); L.forEach((t, i) => { M.compose(V(t[0], t[1], t[2]), Q.setFromAxisAngle(Y, r() * 6.283), V(t[3] * (.9 + r() * .25), t[3], t[3] * (.9 + r() * .25))); im.setMatrixAt(i, M); im.setColorAt(i, new THREE.Color(PAL[n[0] === 'f' ? 'pine' : r() < .08 ? 'olive' : 'leaf'][(r() * 3) | 0]).multiplyScalar(1.15 + r() * .5)); }); thin(im, null, defs[n][0], n === 'grove' ? [[420, half.grove]] : n === 'firs' ? [[230, half.firs], [620, half.far]] : n === 'fir' ? [[260, half.fir]] : [[330, half[n]]]); im.name = 'low'; im.castShadow = Math.max(Math.abs(L[0][0]), Math.abs(L[0][2])) < 700; im.receiveShadow = true; im.computeBoundingSphere(); g.add(im); }
+  for (const [k, L] of Object.entries(cells)) { const n = k.split('|')[0], im = new THREE.InstancedMesh(defs[n][0], defs[n][1], L.length); L.forEach((t, i) => { M.compose(V(t[0], t[1], t[2]), Q.setFromAxisAngle(Y, r() * 6.283), V(t[3] * (.9 + r() * .25), t[3], t[3] * (.9 + r() * .25))); im.setMatrixAt(i, M); im.setColorAt(i, new THREE.Color(PAL[n[0] === 'f' ? 'pine' : r() < .08 ? 'olive' : 'leaf'][(r() * 3) | 0]).multiplyScalar(1.15 + r() * .5)); }); thin(im, null, defs[n][0], n === 'grove' ? [[420, half.grove], [850, sparse(defs.grove[0], .4)]] : n === 'firs' ? [[230, half.firs], [620, half.far]] : n === 'fir' ? [[260, half.fir]] : [[330, half[n]], [560, sparse(defs[n][0], .36)]]); im.name = 'low'; im.castShadow = Math.max(Math.abs(L[0][0]), Math.abs(L[0][2])) < 700; im.receiveShadow = true; im.computeBoundingSphere(); g.add(im); }
   return g;
 }
 export function buildNature(mRock, density = 1) {
@@ -141,14 +140,14 @@ export function buildNature(mRock, density = 1) {
   };
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = V(0, 1, 0);
   for (const [k, list0] of Object.entries(items)) {
-    const far = defs[k][0].attributes.off && k[0] !== 'b' || k === 'big' ? [[170, sparse(defs[k][0], .5)], [340, sparse(defs[k][0], .24)]] : null;
+    const far = k === 'fir' ? [[110, conifer(5, 24, .06, .6)], [240, conifer(5, 15, .06, .5, 1)]] : k === 'fir2' ? [[110, conifer(6, 20, .1, .6)], [240, conifer(6, 13, .1, .5, 1)]] : k[0] === 'b' && k !== 'big' ? [[130, sparse(defs[k][0], .5)], [280, sparse(defs[k][0], .27)]] : defs[k][0].attributes.off ? [[150, sparse(defs[k][0], .5)], [320, sparse(defs[k][0], .24)]] : k === 'tuft' ? [[330, null]] : null;
     const list = k === 'tuft' && density < 1 ? list0.filter((_, i) => i % 10 < density * 10) : list0, cells = {};
     for (const it of list) (cells[(it[0] > 90 ? 1 : it[0] > -50 ? 2 : 0) + (it[2] > 90 ? 3 : it[2] > -80 ? 6 : 0)] ||= []).push(it);
     for (const c of Object.values(cells)) {
       const im = new THREE.InstancedMesh(defs[k][0], defs[k][1], c.length);
       c.forEach((t, i) => { const s = k[0] === 't' && k[1] === 'r' && k.length === 5 ? [t[3], t[4], t[3]] : [t[3], t[4], t[3]]; M.compose(V(t[0], t[1], t[2]), Q.setFromAxisAngle(Y, t[6]), V(...s)); im.setMatrixAt(i, M); im.setColorAt(i, t[5]); });
-      im.name = k; im.castShadow = k !== 'tuft'; im.receiveShadow = true; im.computeBoundingSphere(); grp.add(im);
-      if (defs[k][2]) { const w = new THREE.InstancedMesh(defs[k][2], mT, c.length), br = new THREE.Color(0x5e4a38); c.forEach((_, i) => { im.getMatrixAt(i, M); w.setMatrixAt(i, M); w.setColorAt(i, br); }); w.name = k + ' wood'; w.receiveShadow = true; w.computeBoundingSphere(); grp.add(w); if (far) thin(im, null, defs[k][0], far); }
+      im.name = k; im.castShadow = k !== 'tuft'; im.receiveShadow = true; im.computeBoundingSphere(); grp.add(im); if (far && !defs[k][2]) thin(im, null, defs[k][0], far);
+      if (defs[k][2]) { const w = new THREE.InstancedMesh(defs[k][2], mT, c.length), br = new THREE.Color(0x5e4a38); c.forEach((_, i) => { im.getMatrixAt(i, M); w.setMatrixAt(i, M); w.setColorAt(i, br); }); w.name = k + ' wood'; w.receiveShadow = true; w.computeBoundingSphere(); grp.add(w); if (far) thin(im, null, defs[k][0], far); thin(w, null, defs[k][2], [[260, null]]); }
     }
   }
   return grp;

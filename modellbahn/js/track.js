@@ -1,6 +1,7 @@
 // Sampled centrelines and the meshes for ballast, sleepers and rails.
 import * as THREE from 'three';
-import { Kit, scaleOf, rng } from './util.js';
+import { Kit, scaleOf, rng, quarter } from './util.js';
+import { thin } from './detail.js';
 
 export class Path {
   constructor(id, pts, o) {
@@ -37,7 +38,7 @@ export function sweep(k, path, s0, s1, sec, step = 2, upFn = null) {
 }
 
 export function buildTrack(paths, onBridge) {
-  const k = new Kit(3), sl = [], r = rng(9), M = new THREE.Matrix4(), col = new THREE.Color(); let id = 0;
+  const k = new Kit(3), kn = new Kit(3), kf = new Kit(3), sl = [], r = rng(9), M = new THREE.Matrix4(), col = new THREE.Color(); let id = 0;
   const tint = p => p.dark ? 0x7d6f66 : /^(S|B\d)/.test(p.id) ? 0x5c524a : 0xa8947c;
   // Where a track leaves another one its ballast takes on the other's colour, or narrows to nothing if that one has none.
   const blend = (p, b, o) => {
@@ -55,24 +56,25 @@ export function buildTrack(paths, onBridge) {
   for (const p of Object.values(paths)) {
     const e = (id++ % 9) * .004, L = p.len;
     if (!p.bare) { k.m('ballast', tint(p)); const b0 = k.buf(), o0 = b0.p.length / 3; sweep(k, p, 0, L, [[-3, .02 + e], [-1.95, .385 + e], [-1.1, .4 + e], [1.1, .4 + e], [1.95, .385 + e], [3, .02 + e]], 2); blend(p, b0, o0); }
-    k.m('plain', p.bare ? 0xa8875a : 0x8a5130);
+    const rust = p.bare ? 0xa8875a : 0x8a5130; kn.m('plain', rust); kf.m('plain', rust);
     for (const c of [-.86, .86]) {
-      const w = .065; sweep(k, p, 0, L, [[c - w * 1.7, .44], [c - w, .52], [c - w, .7]], 2); sweep(k, p, 0, L, [[c + w, .7], [c + w, .52], [c + w * 1.7, .44]], 2);
-      const h = k.hex; k.m('chrome', p.bare ? 0xc8a96c : 0xb8966a); sweep(k, p, 0, L, [[c - w * .8, .701 + e * .3], [c + w * .8, .701 + e * .3]], 2); k.m('plain', h);
+      const w = .065; sweep(kf, p, 0, L, [[c - w * 2, .6], [c + w * 2, .6]], 5); sweep(kn, p, 0, L, [[c - w * 1.7, .44], [c - w, .52], [c - w, .7]], 2); sweep(kn, p, 0, L, [[c + w, .7], [c + w, .52], [c + w * 1.7, .44]], 2);
+      k.m('chrome', p.bare ? 0xc8a96c : 0xb8966a); sweep(k, p, 0, L, [[c - w * .8, .701 + e * .3], [c + w * .8, .701 + e * .3]], 2);
     }
     const n = Math.round(L / .6);
     for (let i = 0; i < n; i++) { const s = (i + .5) / n * L, q = p.at(s), t = p.dir(s); sl.push(q[0], q[1] + (p.bare ? .02 : .24) + e, q[2], Math.atan2(-t[1], t[0]), p.bare ? 1 : 0, p.dark ? 1 : 0); }
   }
-  const g = k.build({ cast: false });
+  const g = k.build({ cast: false }), near = kn.build({ cast: false }), far = kf.build({ cast: false }); quarter(near, 110); g.add(near, far); // the sides of the rails up close, one rusty strip under the railhead from afar
+  for (const m of near.children) { m.geometry.boundingSphere || m.geometry.computeBoundingSphere(); thin(m, null, m.geometry, [[170, null]]); }
   const bx = new THREE.BoxGeometry(.28, .2, 2.75); bx.translate(0, .11, 0);
   const ix = []; for (let f = 0; f < 6; f++) if (f !== 3) for (let i = 0; i < 6; i++) ix.push(bx.index.array[f * 6 + i]); bx.setIndex(ix);
   // Sleepers in a few spatial buckets so that off-screen walls are culled.
-  const cells = {}; for (let i = 0; i < sl.length; i += 6) { const c = (sl[i] > 0 ? 1 : 0) + (sl[i + 2] > 80 ? 2 : sl[i + 2] > -100 ? 4 : 0); (cells[c] ||= []).push(i); }
-  const mt = new THREE.MeshStandardMaterial({ roughness: .95 });
-  for (const list of Object.values(cells)) {
+  const cells = {}; for (let i = 0; i < sl.length; i += 6) { const c = Math.floor(sl[i] / 180) + '|' + Math.floor(sl[i + 2] / 180) + (sl[i + 4] ? 'b' : ''); (cells[c] ||= []).push(i); }
+  const mt = new THREE.MeshStandardMaterial({ roughness: .95 }), top = new THREE.BoxGeometry(.28, .2, 2.75); top.translate(0, .11, 0); const long = top.clone(); long.setIndex([...top.index.array].slice(0, 18)); top.setIndex([...top.index.array].slice(12, 18)); // without gravel the long sides show too
+  for (const [ky, list] of Object.entries(cells)) {
     const im = new THREE.InstancedMesh(bx, mt, list.length); im.receiveShadow = true;
     list.forEach((i, j) => { M.makeRotationY(sl[i + 3]); if (sl[i + 4]) M.scale(new THREE.Vector3(1, 1.8, 1)); M.setPosition(sl[i], sl[i + 1], sl[i + 2]); im.setMatrixAt(j, M); const v = .75 + r() * .5; col.setHex(sl[i + 4] ? 0x3a2f26 : sl[i + 5] ? 0x38332e : 0x443c36).multiplyScalar(v); im.setColorAt(j, col); });
-    im.computeBoundingSphere(); g.add(im);
+    im.computeBoundingSphere(); g.add(im); thin(im, null, bx, [[150, ky.endsWith('b') ? long : top]]);
   }
   return g;
 }

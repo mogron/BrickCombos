@@ -5,7 +5,8 @@ import { makePaths, offGround } from './layout.js';
 import { buildTrack } from './track.js';
 import { computeHeights, buildTerrain, setOuter, blades, height, occupied } from './terrain.js';
 import { buildScenery, setKit } from './scenery.js';
-import { buildNature, treeDetail } from './nature.js';
+import { buildNature } from './nature.js';
+import { detail, reach } from './detail.js';
 import { Stage } from './stage.js';
 import { buildRoom, ceil } from './room.js';
 import { lampPts } from './buildings.js';
@@ -48,11 +49,11 @@ async function start() {
   const gm = new THREE.PointsMaterial({ map: new THREE.CanvasTexture(gc), size: 9, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), glow = new THREE.Points(gg, gm); scene.add(glow);
   const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(60), 3)); const hm = gm.clone(); hm.size = 5; const heads = new THREE.Points(hg, hm); heads.frustumCulled = false; scene.add(heads);
   const skies = room.grp.children.filter(o => o.name === 'sky'); let night = 0, nightT = 0, dusk = 0, wet = 0; const lit = { value: 1 }; if (OPEN) windows(scene, mats.win, lit, new Set([world, ...scene.children.filter(o => o !== life.g && !sim.trains.some(t => t.cars.some(c => c.g === o)))]));
-  const setLight = (n, g = 0, w = 0) => { U.eve.value = n; hemi.intensity = .55 - .45 * n; scene.environmentIntensity = 1.25 - 1.17 * n; U.pool.value = 1 - n; hemi.color.setHex(0xf6f6ff).lerp(new THREE.Color(0x7f93c8), n); sun.intensity = 2.9 - 2.7 * n; sun.color.setHex(0xfff6ea).lerp(new THREE.Color(0x93a8dc), n); mats.win.emissiveIntensity = n * 1.5; mats.lamp.emissiveIntensity = .35 + n * 2; glow.visible = n > .02; gm.opacity = n * .85; hm.opacity = .25 + n * .75; pts.forEach(p => p.intensity = n * 130); renderer.toneMappingExposure = .82 + n * .43; for (const s of skies) { s.material.emissiveIntensity = s.material.userData.day * (1 - n * .92); } sim.smoke.mat.uniforms.c.value.setScalar(.86 - n * .6); if (OPEN) { U.pool.value = 0; hemi.intensity = .5 - .3 * n; hemi.color.setHex(0xcfe0f4).lerp(new THREE.Color(0x5a70b0), n); scene.environmentIntensity = 1 - .93 * n; sun.intensity = 3.5 - 3.1 * n; sun.color.setHex(0xfff0d6).lerp(new THREE.Color(0x8aa0e0), n); dome.material.uniforms.n.value = n; scene.fog.color.setHex(0xc3d3e0).lerp(new THREE.Color(0x191a26), n);
+  const setLight = (n, g = 0, w = 0) => { U.eve.value = n; hemi.intensity = .55 - .45 * n; scene.environmentIntensity = 1.25 - 1.17 * n; U.pool.value = 1 - n; hemi.color.setHex(0xf6f6ff).lerp(new THREE.Color(0x7f93c8), n); sun.intensity = 2.9 - 2.7 * n; sun.color.setHex(0xfff6ea).lerp(new THREE.Color(0x93a8dc), n); mats.win.emissiveIntensity = n * 1.5; mats.lamp.emissiveIntensity = mats.paint.userData.lamp.value = .35 + n * 2; glow.visible = n > .02; gm.opacity = n * .85; hm.opacity = .25 + n * .75; pts.forEach(p => p.intensity = n * 130); renderer.toneMappingExposure = .82 + n * .43; for (const s of skies) { s.material.emissiveIntensity = s.material.userData.day * (1 - n * .92); } sim.smoke.mat.uniforms.c.value.setScalar(.86 - n * .6); if (OPEN) { U.pool.value = 0; hemi.intensity = .5 - .3 * n; hemi.color.setHex(0xcfe0f4).lerp(new THREE.Color(0x5a70b0), n); scene.environmentIntensity = 1 - .93 * n; sun.intensity = 3.5 - 3.1 * n; sun.color.setHex(0xfff0d6).lerp(new THREE.Color(0x8aa0e0), n); dome.material.uniforms.n.value = n; scene.fog.color.setHex(0xc3d3e0).lerp(new THREE.Color(0x191a26), n);
     // low sun: warm light and a glowing horizon; shower: grey sky, soft light
     const dn = 1 - n; sun.color.lerp(new THREE.Color(0xff9a50), g * .62 * dn); hemi.color.lerp(new THREE.Color(0xf0c0a8), g * .5 * dn); scene.fog.color.lerp(new THREE.Color(0xe6b48e), g * .62 * (1 - n * .7)).lerp(new THREE.Color(0x98a2ab).multiplyScalar(1 - n * .86), w * .85); scene.fog.density = .00052 + w * .0011 + (film?.on ? film.mist : 0); sun.intensity *= (1 - g * .22) * (1 - w * .66); hemi.intensity *= 1 + w * .15; scene.environmentIntensity *= 1 - w * .28; const du = dome.material.uniforms; du.g.value = g; du.w.value = w; } };
   let film = null; setLight(0);
-  const specks = [quarter(built), ...(world ? [quarter(world, 260)] : [])];
+  const specks = [quarter(built), ...(world ? [quarter(world, 420)] : [])];
   scene.environment = OPEN ? skyEnv(renderer) : roomEnv(renderer); scene.traverse(o => { if (o.material) [].concat(o.material).forEach(patch); });
 
   const size = () => { const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio || 1, hq ? 2 : 1.25); stage.resize(w, h, pr); cam.aspect = w / h; cam.fov = clamp(46 * Math.pow(1.5 / cam.aspect, .55), 40, 74); // On a phone the open panel covers the lower part: centre the picture in what stays free.
@@ -124,6 +125,7 @@ async function start() {
   // ---- loop
   const tmp = new THREE.Vector3(), pv = new THREE.Vector3(); let dark = 0, last = performance.now(), ui = 0, fps = 0;
   let near = 27, rode = false;
+  const chip = (() => { const gl = renderer.getContext(), e = gl.getExtension('WEBGL_debug_renderer_info'), t = String(gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); return (/ANGLE \([^,]*, *([^,(]+)/.exec(t)?.[1] || t).replace(/ Direct3D.*/, '').trim().slice(0, 60); })();
   const frame = now => {
     const real = now - last, dt = Math.min(.05, real / 1000); last = now; if (document.hidden) return; sim.step(dt); if (sel.turn && Math.abs(sel.v) < .3) { sel.turn = false; flip(sel); }
     if (OPEN) passTime(dt); else if (night !== nightT) { night = clamp(night + Math.sign(nightT - night) * dt * 1.2, 0, 1); setLight(night); }
@@ -146,8 +148,8 @@ async function start() {
     room.up.visible = cam.position.y < ceil(cam.position.x) + 4 && Math.abs(cam.position.z) < 262;
     let n = 0; const hp = hg.attributes.position; for (const t of sim.trains) { const c = t.dir > 0 ? t.cars[0] : t.cars[t.cars.length - 1]; for (const l of c.v.lamps) if (n < 20) { tmp.set(l[0] * (c.v.kind === 'railbus' && t.dir < 0 ? 1 : 1), l[1], l[2]).applyMatrix4(c.g.matrixWorld); hp.setXYZ(n++, tmp.x, tmp.y, tmp.z); } } hg.setDrawRange(0, n); hp.needsUpdate = true;
     if ((ui += dt) > .12) { ui = 0; $('kmh').firstChild.nodeValue = sim.kmh(sel) + ' '; $('stat').textContent = sel.status; if (sel.shuttle || sel.turn === false) $('dir').textContent = sel.dir > 0 ? 'Reverse' : 'Forward'; for (const [id, L] of Object.entries(lines)) { const o = sim.E[id].own; for (const l of L) { l.style.stroke = o ? o.color : ''; l.classList.toggle('own', !!o); } } dots.forEach((d, i) => { const p = sim.pos(sim.trains[i], sim.trains[i].head - 6); d.g.setAttribute('transform', `translate(${p[0].toFixed(1)} ${p[2].toFixed(1)})`); d.c.setAttribute('r', sim.trains[i] === sel ? 13 : 9); }); snd.update(ear(), dark); if (mode === 'person') tell(); }
-    stage.pace(real); if (stage.fps !== fps) { fps = stage.fps; if ($('fps')) $('fps').textContent = Math.round(fps) + ' frames per second'; }
-    blades.value = stage.lean ? 0 : 1; stage.render(scene, cam); treeDetail(cam.position); specks.forEach(f => f(cam.position)); // after the picture, so that the first one still bakes full shadows
+    stage.pace(real); if (stage.fps !== fps) { fps = stage.fps; if ($('fps')) $('fps').textContent = `${Math.round(fps)} frames per second, picture level ${stage.level + 1}, ${stage.rt.width} × ${stage.rt.height}, ${chip}`; }
+    blades.value = stage.lean ? 0 : 1; reach.k = [1, .85, .75, .7][stage.level] ?? .65; stage.render(scene, cam); detail(cam.position); specks.forEach(f => f(cam.position)); // after the picture, so that the first one still bakes full shadows
   };
   pick(sim.trains[0]); await step(96, 'Switching on the lights…'); bakeHeights(renderer, scene, [deep, room.grp, room.up, sim.smoke.p, glow, heads, ...(dome ? [dome, life.g] : []), ...sim.trains.flatMap(t => t.cars.map(c => c.g))]); renderer.shadowMap.needsUpdate = true; frame(performance.now()); room.up.visible = true;
   $('bar').firstChild.style.width = '100%'; $('load').classList.add('off'); setTimeout(() => $('load').hidden = true, 600); if (innerWidth > 760) document.body.dataset.tab = 'cab'; [...$('tabs').children][0].setAttribute('aria-pressed', 'true'); size();

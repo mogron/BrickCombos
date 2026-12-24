@@ -1,7 +1,7 @@
 // Where the picture is made: a buffer of its own, so that a slow computer can get softer edges and fewer pixels step by step while a fast one keeps everything.
 import * as THREE from 'three';
 
-const STEPS = [[4, 1], [2, 1], [2, .87], [2, .75], [2, .62], [2, .5]], KEY = 'mb-pace'; // edge samples, share of the pixels along each side
+const STEPS = [[4, 1], [2, 1], [2, .87], [2, .75], [2, .62], [2, .5]], KEY = 'mb-pace-2'; // edge samples, share of the pixels along each side
 export class Stage {
   constructor(renderer, fixed) {
     this.r = renderer; this.gl = renderer.getContext(); this.fixed = fixed; this.level = 0; this.n = this.ms = this.bad = this.good = 0; this.tried = 0; this.wait = 3000; this.fps = 60; this.w = this.h = this.pr = 1; this.changed = null;
@@ -28,7 +28,7 @@ export class Stage {
     this.n++; this.ms += ms; if (this.ms < 2000) return; const avg = this.ms / this.n; this.fps = 1000 / avg; this.n = this.ms = 0;
     const limit = !this.level ? 23.5 : this.level < this.last ? 36 : 48; // softer edges are hardly seen, so they go first; pixels only below 28 pictures a second, blades of grass below 21
     if (avg > limit) { this.good = 0; if (++this.bad > 1 && this.level <= this.last) { if (this.up) { this.tried++; this.up = 0; } this.go(this.level + (avg > 60 && this.level + 2 <= this.last ? 2 : 1)); } }
-    else { this.bad = 0; if (avg < 18 && this.level && ++this.good > 12 * (1 + this.tried * 3) && this.tried < 3) { this.up = 1; this.go(this.level - 1); } }
+    else { this.bad = 0; if (avg < (this.lean ? 34 : this.level === this.last ? 24 : 18) && this.level && ++this.good > 12 * (1 + this.tried * 3) && this.tried < 3) { this.up = 1; this.go(this.level - 1); } }
   }
   go(l) { this.level = l; this.bad = this.good = 0; this.wait = 700; this.build(); try { localStorage.setItem(KEY, l); } catch { /* storage blocked */ } }
 }
