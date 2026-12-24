@@ -202,14 +202,15 @@ export function buildTerrain(paths, hq) {
 
   // Front fascias.
   const k = new Kit(5), strip = (pts, hf, bot, white) => {
+    const sn = pts.slice(1).map((b, i) => { const a = pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; }), mitre = pts.map((_, i) => { const a = sn[Math.max(0, i - 1)], b = sn[Math.min(sn.length - 1, i)], x = a[0] + b[0], z = a[1] + b[1], q = 2.8 / Math.max(.8, x * x + z * z); return [x * q, z * q]; }); // boards meet at the corners
     for (let i = 0; i + 1 < pts.length; i++) {
-      const [a, b] = [pts[i], pts[i + 1]], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3)), nx = -(b[1] - a[1]), nz = b[0] - a[0], l = Math.hypot(nx, nz), ox = nx / l * 1.4, oz = nz / l * 1.4;
+      const [a, b] = [pts[i], pts[i + 1]], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3));
       k.j = 0; let u = 0; const bf = typeof bot === 'function' ? bot : () => bot;
       for (let s = 0; s < n; s++) {
-        const p = t => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)], p0 = p(s / n), p1 = p((s + 1) / n), h0 = hf(...p0) + .5, h1 = hf(...p1) + .5, w = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), bot = bf((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2);
-        k.m(OPEN ? 'stone' : 'ply', OPEN ? 0xa99d86 : 0xcf955c).poly([[p0[0] + ox, bot, p0[1] + oz], [p1[0] + ox, bot, p1[1] + oz], [p1[0] + ox, h1, p1[1] + oz], [p0[0] + ox, h0, p0[1] + oz]], [[bot / 70, u / 70], [bot / 70, (u + w) / 70], [h1 / 70, (u + w) / 70], [h0 / 70, u / 70]].map(q => OPEN ? [q[1] * 7, q[0] * 7] : q)); u += w;
-        k.m(OPEN ? 'stone' : 'plaster', OPEN ? 0xc8bca2 : white ? 0xf2eee4 : 0xb08a58).poly([[p0[0] + ox, h0, p0[1] + oz], [p1[0] + ox, h1, p1[1] + oz], [p1[0] - ox * .15, h1 - .1, p1[1] - oz * .15], [p0[0] - ox * .15, h0 - .1, p0[1] - oz * .15]]);
-        if (white && !OPEN) k.poly([[p0[0] + ox * 1.02, h0 - .7, p0[1] + oz * 1.02], [p1[0] + ox * 1.02, h1 - .7 - noise(s * 9, 3) * .35, p1[1] + oz * 1.02], [p1[0] + ox * 1.02, h1, p1[1] + oz * 1.02], [p0[0] + ox * 1.02, h0, p0[1] + oz * 1.02]]);
+        const o = t => [lerp(mitre[i][0], mitre[i + 1][0], t), lerp(mitre[i][1], mitre[i + 1][1], t)], [ox0, oz0] = o(s / n), [ox1, oz1] = o((s + 1) / n), p = t => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)], p0 = p(s / n), p1 = p((s + 1) / n), h0 = hf(...p0) + .5, h1 = hf(...p1) + .5, w = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), bot = bf((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2);
+        k.m(OPEN ? 'stone' : 'ply', OPEN ? 0xa99d86 : 0xcf955c).poly([[p0[0] + ox0, bot, p0[1] + oz0], [p1[0] + ox1, bot, p1[1] + oz1], [p1[0] + ox1, h1, p1[1] + oz1], [p0[0] + ox0, h0, p0[1] + oz0]], [[bot / 70, u / 70], [bot / 70, (u + w) / 70], [h1 / 70, (u + w) / 70], [h0 / 70, u / 70]].map(q => OPEN ? [q[1] * 7, q[0] * 7] : q)); u += w;
+        k.m(OPEN ? 'stone' : 'plaster', OPEN ? 0xc8bca2 : white ? 0xf2eee4 : 0xb08a58).poly([[p0[0] + ox0, h0, p0[1] + oz0], [p1[0] + ox1, h1, p1[1] + oz1], [p1[0] - ox1 * .15, h1 - .1, p1[1] - oz1 * .15], [p0[0] - ox0 * .15, h0 - .1, p0[1] - oz0 * .15]]);
+        if (white && !OPEN) k.poly([[p0[0] + ox0 * 1.02, h0 - .7, p0[1] + oz0 * 1.02], [p1[0] + ox1 * 1.02, h1 - .7 - noise(s * 9, 3) * .35, p1[1] + oz1 * 1.02], [p1[0] + ox1 * 1.02, h1, p1[1] + oz1 * 1.02], [p0[0] + ox0 * 1.02, h0, p0[1] + oz0 * 1.02]]);
       }
     }
   };

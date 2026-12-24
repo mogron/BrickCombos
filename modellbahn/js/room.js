@@ -29,8 +29,8 @@ export function buildRoom(texLoader) {
   kc.m('plain', 0x5a3a22).box(7, 5, ZC - ZA, RX, RY - 5.6, 0); k.m('ply', 0x8a5230).box(9, 82, 8, RX, FL, ZA + 4.5).box(9, 240, 8, RX, 24, ZA + 4.5);
   // walls
   const gable = (z, s) => { ks.m('rough', 0xefe8d8); const n = 24; for (let i = 0; i < n; i++) { const a = lerp(DX, BX, i / n), b = lerp(DX, BX, (i + 1) / n), p = [[a, FL, z], [b, FL, z], [b, ceil(b), z], [a, ceil(a), z]]; if ((a - RX) * (b - RX) < 0) p.splice(3, 0, [RX, RY, z]); ks.poly(s > 0 ? p : p.reverse()); } };
-  gable(ZA, 1); gable(ZC, -1); ks.poly([[BX, FL, ZA], [BX, FL, ZC], [BX, BY, ZC], [BX, BY, ZA]].reverse(), null, false); ks.poly([[DX, FL, ZC], [DX, FL, ZA], [DX, DY, ZA], [DX, DY, ZC]]);
-  ks.m('carpet', 0xb8a88e).poly([[DX, FL, ZC], [BX, FL, ZC], [BX, FL, ZA], [DX, FL, ZA]]);
+  gable(ZA, 1); gable(ZC, -1); ks.poly([[BX, FL, ZA], [BX, FL, ZC], [BX, BY, ZC], [BX, BY, ZA]]); ks.poly([[DX, FL, ZC], [DX, FL, ZA], [DX, DY, ZA], [DX, DY, ZC]]);
+  ks.m('carpet', 0xb8a88e); for (const [a, b, c, d] of [[DX, BX, -44, ZC], [DX, BX, ZA, -118], [DX, -66, -118, -44], [-30, BX, -118, -44]]) ks.poly([[a, FL, d], [b, FL, d], [b, FL, c], [a, FL, c]]);
   k.m('ply', 0x8f5a30).box(1.2, 11, ZC - ZA, DX + .8, .4, 0); // old beam behind the staging yard
   // painted skies on hardboard
   const sky = (url, pts, uvf, nz, day = 1.05, wash = .3) => {
@@ -53,7 +53,7 @@ export function buildRoom(texLoader) {
   for (const [x, z, n, ax] of [[92, -150, 3, 0], [92, 30, 3, 0], [92, 96, 3, 0], [60, 190, 2, 0], [-10, -190, 2, 0]]) { const y = ceil(x) - 2; kc.m('chrome', 0x8f8b84).box(3, 1.4, n * 24, x, y - 1, z); for (let i = 0; i < n; i++) spot(x, y, z + (i - (n - 1) / 2) * 22, 1 - ax, (i - 1) * .3); }
   k.m('gloss', 0xf2f1ec).lathe([[3, 8], [4, 6], [8, -4]], 16, -78, 62, -196); k.m('plain', 0x222222).bar([-78, 70, -196], [-78, 50, -200], 1); k.m('lamp', 0xfff1d0).lathe([[0, -2], [6.4, -2.6]], 14, -78, 62, -196);
   // timber frame, legs, underside storage
-  k.m('ply', 0xd9a066); for (const [x, z] of [[-96, -62], [-164, -20], [-164, 126], [-62, 176], [-60, 250], [60, -148], [98, -60], [126, 40], [126, 146], [52, 148], [-60, 128], [96, -150], [-76, -174], [-26, -148]]) k.box(7, 93, 7, x, FL, z); k.box(4, 9, 150, -164, -10, 54);
+  k.m('ply', 0xd9a066); for (const [x, z] of [[-100, -66], [-170, -20], [-170, 126], [-61, 178], [-60, 250], [60, -152], [103, -60], [133, 40], [132, 157], [52, 155], [-57, 131], [103, -153], [-71, -177], [-26, -152]]) k.box(7, 93, 7, x, FL, z); k.box(4, 9, 150, -170, -10, 54);
   // control desk at the main station and its counterpart below Langenburg
   desk(k);
   // workbench with cork mat
@@ -63,14 +63,16 @@ export function buildRoom(texLoader) {
   // second table with drawings and a cloth
   k.m('ply', 0xc98f52).box(44, 3, 62, 0, -26, -76); for (const x of [-18, 18]) for (const z of [-103, -49]) k.m('ply', 0xd9a066).box(6, 74, 6, x, FL, z); k.m('cork', 0xc79a62).box(40, .6, 58, 0, -23, -76); k.m('plain', 0xe9e4d8).box(24, .3, 18, -4, -22.3, -88); k.m('plain', 0xcfd2d4); for (let i = 0; i < 7; i++) k.lathe([[7 - i * .4, 0], [5, 2.4], [1.5, 3.4], [0, 3.2]], 9, 2 + (i % 3) * 5, -22.4, -62 + (i % 4) * 4);
   // stair railing
-  k.m('ply', 0xdba870); for (const [x, z] of [[-70, -120], [-70, -40], [-28, -40]]) k.box(7, 74, 7, x, FL, z); k.box(5, 11, 80, -70, -42, -80).box(5, 11, 80, -70, -64, -80).box(42, 11, 5, -49, -42, -40).box(42, 11, 5, -49, -64, -40); k.m('black', 0x0c0a09).poly([[-66, FL + .3, -44], [-30, FL + .3, -44], [-30, FL + .3, -118], [-66, FL + .3, -118]]);
+  k.m('ply', 0xdba870); for (const [x, z] of [[-70, -120], [-70, -40], [-28, -40]]) k.box(7, 74, 7, x, FL, z); k.box(5, 11, 80, -70, -42, -80).box(5, 11, 80, -70, -64, -80).box(42, 11, 5, -49, -42, -40).box(42, 11, 5, -49, -64, -40); // the stairs going down
+  k.m('plaster', 0xcfc4ae); { const D = FL - 90, [a, b, c, d] = [-66, -30, -118, -44]; k.poly([[a, D, d], [a, D, c], [a, FL, c], [a, FL, d]], null, true).poly([[b, D, c], [b, D, d], [b, FL, d], [b, FL, c]], null, true).poly([[a, D, c], [b, D, c], [b, FL, c], [a, FL, c]], null, true).poly([[a, D, d], [b, D, d], [b, FL, d], [a, FL, d]], null, true).m('ply', 0x6a4526).poly([[a, D, d], [b, D, d], [b, D, c], [a, D, c]]); }
+  for (let i = 0; i < 7; i++) { const z = -113.5 + i * 10, y = FL - 9 - i * 11; k.m('ply', 0xb98046).box(35.6, 2, 11, -48, y - 2, z); k.m('ply', 0x9a6838).box(35.6, 9, 1, -48, y + 0, z - 4.6); } k.m('ply', 0xc98f52).box(38, 1.2, 2, -48, FL - .2, -118.4).box(38, 1.2, 2, -48, FL - .2, -43.6).box(2, 1.2, 76, -66.4, FL - .2, -81).box(2, 1.2, 76, -29.6, FL - .2, -81);
   // stools
   for (const [x, z] of [[62, 66], [58, 112]]) { k.m('ply', 0xd99a50).cyl(16, 16, 3, x, -50, z, 24); for (const a of [0, 1, 2]) k.bar([x + Math.cos(a * 2.1) * 12, -50, z + Math.sin(a * 2.1) * 12], [x + Math.cos(a * 2.1) * 18, FL, z + Math.sin(a * 2.1) * 18], 3.4); }
   // shelves above and below the depot
   k.m('ply', 0xc98f52).box(58, 2.4, 20, -108, 66, -244).box(58, 2.4, 20, -108, 86, -244).box(2.4, 44, 20, -138, 52, -244); const bc = [0x1a1a1a, 0xd8b52a, 0x8a2a22, 0x2a3a5a, 0xe4dfd2, 0x3a5a3a, 0xb8542a]; const R = rng(5); for (let i = 0; i < 9; i++) k.m('gloss', bc[i % 7]).box(26 + R() * 4, 1.9, 17, -118 + R() * 2, 68.6 + i * 1.95, -243); for (let i = 0; i < 14; i++) k.m('gloss', bc[(i * 3) % 7]).box(1.8, 14 + R() * 4, 15, -98 + i * 2, 68.4, -243); for (let i = 0; i < 6; i++) k.m('plain', bc[(i * 2 + 4) % 7]).box(24, 1.2, 18, -100, 88.6 + i * 1.3, -243);
   for (const x of [-190, -140, -92]) for (const [y, h] of [[FL + 2, 24], [FL + 32, 22], [FL + 60, 20]]) { k.m('ply', 0xa87440).box(48, 2, 34, x, y - 2, -236); k.m('plain', [0xc79f6a, 0xb98a55, 0xd8d2c4][(x + y & 3) % 3]).box(36, h * .8, 28, x, y, -234); k.m('plain', 0xf0ede4).box(9, 5, .3, x, y + 6, -219.8); }
   k.m('gloss', 0xe9e4d4).box(62, 38, 8, -120, FL + 2, -208); k.m('plain', 0x2a2a2a).zcyl(3, .6, -106, FL + 18, -203.8, 12); // convector heater
-  k.m('plain', 0xf0eee8).box(26, 34, 15, -148, FL, -70); k.text('', 20, 10, -148, FL + 12, -62.4, { bg: '#c8322a' }); k.m('plain', 0xc79f6a).box(34, 24, 28, -140, FL, -104).box(30, 18, 24, -138, FL + 24, -104); k.m('carpet', 0x2a63a8).box(44, 20, 100, -188, FL, -10); k.m('carpet', 0xd8cfb8).hcyl(7, 40, -188, FL + 27, 24, 12); k.hcyl(7, 40, -188, FL + 27, 8, 12); for (const [x, z, c] of [[-186, 66, 0x1f5a66], [-180, 92, 0x25262a], [-196, 112, 0x1f2f4a]]) { k.m('gloss', c).box(34, 54, 20, x, FL, z); k.m('plain', 0x9acd3a).box(4, 2, 4, x, FL + 54, z); }
+  k.m('plain', 0xf0eee8).box(26, 34, 15, -148, FL, -70); k.text('', 20, 10, -148, FL + 12, -62.4, { bg: '#c8322a' }); k.m('plain', 0xc79f6a).box(34, 24, 28, -140, FL, -104).box(30, 18, 24, -138, FL + 24, -104); k.m('carpet', 0x2a63a8).box(34, 20, 100, -193, FL, -10); k.m('carpet', 0xd8cfb8).hcyl(7, 34, -193, FL + 27, 24, 12); k.hcyl(7, 34, -193, FL + 27, 8, 12); for (const [x, z, c] of [[-186, 66, 0x1f5a66], [-180, 92, 0x25262a], [-196, 112, 0x1f2f4a]]) { k.m('gloss', c).box(34, 54, 20, x, FL, z); k.m('plain', 0x9acd3a).box(4, 2, 4, x, FL + 54, z); }
   k.m('plain', 0x1f7a3f); for (const [x, z, r] of [[-138, -40, .3], [-122, -30, .8], [-134, -22, 1.4]]) { k.push(x, FL, z, r); k.box(25, .5, 25); k.pop(); } for (let i = 0; i < 24; i++) k.m('gloss', [0xc82a20, 0xe8c62a, 0x2a5ac8, 0xf2f2ee][i % 4]).box(3.2, 2, 1.6, -146 + R() * 20, FL + .6, -34 + R() * 18);
   for (let i = 0; i < 5; i++) { k.m('ply', 0xb87434).box(44, 15, 34, -92, FL + 2 + i * 17, 224); k.m('plain', 0x2e1c10).box(10, 2.4, .6, -92, FL + 10 + i * 17, 206.6); } k.m('plain', 0xdfe5ea).box(48, 24, 30, -150, FL, 226); k.m('gloss', 0x2a4a9a).box(30, 8, 12, -150, FL + 24, 222); k.m('ply', 0xa87a48).box(50, 30, 32, 90, FL, 120); for (let i = 0; i < 70; i++) k.m('plain', i % 2 ? 0x8a6238 : 0x74502c).lathe([[0, -1.6], [1.8, 0], [0, 1.8]], 6, 70 + R() * 40, FL + 31, 108 + R() * 24);
   // walkaround controller hanging on the fascia
@@ -83,7 +85,7 @@ export function controller(k, col = 0xc8201c, up = 0) { // hand-held cab, about 
 function desk(k) {
   const y = -5, W = 0xf2f0ea, G = 0x6d6c66, R = rng(12);
   // main desk: trapezoid along the front edge of the station module
-  const top = [[72, y, 152], [126.4, y, 152], [126.4, y, -1.6], [97, y, -33], [72, y, -33]]; k.m('ply', 0xd29a60).poly(top, top.map(p => [p[2] / 70, p[0] / 70])); for (let i = 0; i < 5; i++) { const a = top[i], b = top[(i + 1) % 5]; k.m('ply', 0xc8925a).poly([[a[0], y - 7, a[2]], [b[0], y - 7, b[2]], b, a]); }
+  const top = [[72, y, 152], [126.4, y, 152], [126.4, y, -1.6], [97, y, -33], [72, y, -33]]; k.m('ply', 0xd29a60).poly(top, top.map(p => [p[2] / 70, p[0] / 70])); k.m('ply', 0x9a6a3a).poly(top.map(p => [p[0], y - 6.9, p[2]]).reverse()); for (let i = 0; i < 5; i++) { const a = top[i], b = top[(i + 1) % 5]; k.m('ply', 0xc8925a).poly([[a[0], y - 7, a[2]], [b[0], y - 7, b[2]], b, a]); }
   const strip = (x, z, L, a, w = .9) => { k.push(x, y + .02, z, a); k.m('plain', W).box(L, .12, w); k.pop(); };
   const lever = (x, z, a, on) => { k.push(x, y, z, a); k.m('plain', 0xd9d8d2).box(3.4, .5, 1.5); k.m('plain', G).box(2.6, .5, .8, 0, .5, 0); k.m('gloss', 0x3a3a38).bar([0, .8, 0], [on ? 1 : -1, 2.1, 0], .5); k.pop(); };
   const knob = (x, z, c) => { k.m('gloss', 0x26262a).cyl(.8, .8, .4, x, y, z, 10); k.m('gloss', c).cyl(.55, .5, .6, x, y + .4, z, 10); }, lab = (x, z, t) => { k.push(x, y + .05, z, PI / 2); k.tilt(-PI / 2); k.text(t, 2.4, .9, 0, 0, 0, { bg: '#f6f4ec', fg: '#222' }); k.pop(); };
@@ -96,7 +98,7 @@ function desk(k) {
   for (const [x, z, c, a] of [[116, 97, 0xc8201c, 0], [116, 106.5, 0xc8201c, 0], [116, 116, 0x6c6e72, 0]]) { k.push(x, y, z, a - PI / 2); controller(k, c); k.m('gloss', 0xd8281e).cyl(1.5, 1.3, .8, 0, 2.4, -2.2, 14); k.pop(); } k.m('gloss', 0x1e1f22).box(13, 5, 11, 100, y, 115);
   k.m('plain', 0x1d1d20); for (let i = 0; i < 5; i++) { let p = [106 - i * 5, y + 1, 90]; for (let s = 1; s < 9; s++) { const q = [p[0] - 2 - R() * 3, Math.max(FL + 1, y - s * s * 1.6), 146 + Math.sin(s + i) * 4]; k.bar(p, q, .5); p = q; } }
   // tray below Langenburg
-  k.m('ply', 0xd29a60).box(74, 2, 27, 87, -1, 136.6); k.m('ply', 0xc8925a).box(76, 7, 1.6, 87, -2, 122.6).box(1.6, 7, 28, 49.6, -2, 136.6).box(76, 13, 1.4, 87, -2, 149.6); const y2 = 1; const str2 = (x, z, L, a) => { k.push(x, y2, z, a); k.m('plain', W).box(L, .12, .9); k.m('plain', G).box(2.4, .7, 1, 0, .1, 0); k.m('gloss', 0x35352f).bar([0, .8, 0], [.9, 2, 0], .45); k.pop(); };
+  k.m('ply', 0xd29a60).box(74, 2, 27, 87, -1, 136.6); k.m('ply', 0x9a6a3a).poly([[50, -1.1, 123], [124, -1.1, 123], [124, -1.1, 150], [50, -1.1, 150]]); k.m('ply', 0xc8925a).box(76, 7, 1.6, 87, -2, 122.6).box(1.6, 7, 28, 49.6, -2, 136.6).box(76, 13, 1.4, 87, -2, 149.6); const y2 = 1; const str2 = (x, z, L, a) => { k.push(x, y2, z, a); k.m('plain', W).box(L, .12, .9); k.m('plain', G).box(2.4, .7, 1, 0, .1, 0); k.m('gloss', 0x35352f).bar([0, .8, 0], [.9, 2, 0], .45); k.pop(); };
   for (let i = 0; i < 9; i++) str2(56 + i * 5.6 + R() * 2, 130 + R() * 13, 7, (R() - .5) * .9); k.m('gloss', 0xc8b088); for (const o of [-.8, .8]) k.box(30, .3, .12, 104, y2 + .4, 144 + o); k.m('plain', 0x2a221c); for (let i = 0; i < 38; i++) k.box(.4, .3, 2.9, 90 + i * .78, y2 + .1, 144); for (let i = 0; i < 8; i++) { k.m('gloss', i % 3 ? 0x2c2c30 : 0xc8281e).cyl(.7, .6, .9, 58 + i * 5, y2, 126, 10); }
 }
 export { lampAt };
