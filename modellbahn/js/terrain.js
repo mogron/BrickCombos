@@ -108,9 +108,13 @@ export function paintClasses() {
 }
 // Ground textures are laid on from above and from the sides, so that steep banks do not smear.
 export const TRI = `
-vec3 triW(vec3 n){ vec3 a = pow(abs(n), vec3(5.)); a.y *= 1.6; return a / (a.x + a.y + a.z); }
-vec3 tri(sampler2D t, vec3 p, vec3 a, float k){ return texture2D(t, p.xz * k).rgb * a.y + texture2D(t, p.zy * k + .37).rgb * a.x + texture2D(t, p.xy * k + .71).rgb * a.z; }`;
-let outer = null; export const setOuter = f => (outer = f);
+vec3 triW(vec3 n){ vec3 a = pow(abs(n), vec3(5.)); a.y *= 1.6; a = max(a / (a.x + a.y + a.z) - .03, 0.); return a / (a.x + a.y + a.z); }
+vec3 tX, tY; // how the place changes from pixel to pixel; with it a texture can be left out where it does not count
+vec3 tri(sampler2D t, vec3 p, vec3 a, float k, vec3 X, vec3 Y){ vec3 r = vec3(0.); X *= k; Y *= k; if (a.y > 0.) r += textureGrad(t, p.xz * k, X.xz, Y.xz).rgb * a.y; if (a.x > 0.) r += textureGrad(t, p.zy * k + .37, X.zy, Y.zy).rgb * a.x; if (a.z > 0.) r += textureGrad(t, p.xy * k + .71, X.xy, Y.xy).rgb * a.z; return r; }
+vec3 tri(sampler2D t, vec3 p, vec3 a, float k){ return tri(t, p, a, k, tX, tY); }
+vec3 flat2(sampler2D t, float k){ return textureGrad(t, wp.xz * k, tX.xz * k, tY.xz * k).rgb; }
+vec3 side(sampler2D t, vec3 n, float k){ return abs(n.x) > abs(n.z) ? textureGrad(t, wp.zy * k, tX.zy * k, tY.zy * k).rgb : textureGrad(t, wp.xy * k, tX.xy * k, tY.xy * k).rgb; }`;
+export const blades = { value: 1 }; let outer = null; export const setOuter = f => (outer = f);
 export function buildTerrain(paths, hq) {
   const SL = new Float32Array(NX * NZ); for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) SL[j * NX + i] = slope(X0 + i * G, Z0 + j * G);
   const c = canvas(TW, TH), cg = c.getContext('2d'), im = cg.createImageData(TW, TH), d = im.data, WT = TW / 2, sp = new Uint8Array(WT * TH / 2 * 4);
@@ -146,24 +150,29 @@ export function buildTerrain(paths, hq) {
   for (const t of bores) for (let s = t.s0 - 2.2 * t.m0; s <= t.s1 + 2.2 * t.m1; s += .2) for (let a = -t.hw - .25; a < t.hw + .26; a += .2) { const q = t.p.off(clamp(s, 0, t.p.len), a, 0), i = Math.round((q[0] - X0) * S / 2 - .5), j = Math.round((q[2] - Z0) * SZ / 2 - .5); if (i < 0 || j < 0 || i >= WT || j >= TH / 2) continue; const o = (j * WT + i) * 4, gh = height(q[0], q[2]); if (cd[o + 3] && (gh < q[1] - 1 || gh > q[1] + (t.m0 && s < t.s0 + 5 || t.m1 && s > t.s1 - 5 ? 99 : 9))) continue; if (cd[o + 3] && Math.abs(gh - cq[o / 4] - 2) < Math.abs(gh - q[1] - 2)) continue; cq[o / 4] = q[1]; cd[o] = enc(q[1] + (s < t.s0 || s > t.s1 ? .75 : .15)); cd[o + 1] = enc(q[1] + soffit(t, clamp(a, -t.hw, t.hw)) + .6); cd[o + 2] = clamp(q[1] * 4, 0, 255); cd[o + 3] = 255; }
   const ctx2 = new THREE.DataTexture(cd, WT, TH / 2); ctx2.needsUpdate = true;
   const uni = { cut: { value: ctx2 }, sp: { value: st }, fib: { value: ft }, tG: { value: photo.grass }, tV: { value: photo.gravel }, tA: { value: photo.asphalt }, tC: { value: photo.cobble }, tS: { value: photo.soil }, tR: { value: photo.rock } };
-  // One material for the sheet (h = 0) and one per shell of static grass above it.
-  const ground = h => {
-    const mat = new THREE.MeshStandardMaterial({ map, roughness: 1, side: THREE.FrontSide, name: 'terrain' }), sh = h > 0; mat.userData.clean = 1; mat.customProgramCacheKey = () => 'ground' + (sh ? 'fur' : '');
+  // The static grass stands in the same pass as the ground: the line of sight is followed down through five heights until it meets a blade.
+  const ground = () => {
+    const mat = new THREE.MeshStandardMaterial({ map, roughness: 1, side: THREE.FrontSide, name: 'terrain' }), sh = hq; mat.userData.clean = 1; mat.customProgramCacheKey = () => 'ground' + (sh ? 'fur' : '');
     mat.onBeforeCompile = s => {
-      Object.assign(s.uniforms, uni, { fh: { value: h } });
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 wp, wn; uniform float fh;').replace('#include <begin_vertex>', '#include <begin_vertex>\nwp = position; wn = normal; transformed += normal * fh * .42;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D cut, sp, fib, tG, tV, tA, tC, tS, tR; uniform float fh; varying vec3 wp, wn;' + TRI).replace('#include <map_fragment>', `#include <map_fragment>
+      Object.assign(s.uniforms, uni, { blades });
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 wp, wn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nwp = position; wn = normal;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D cut, sp, fib, tG, tV, tA, tC, tS, tR; uniform float blades; varying vec3 wp, wn;' + TRI).replace('#include <map_fragment>', `#include <map_fragment>
         { vec4 ct = texture2D(cut, vMapUv) * 48.; if (ct.a > 1. && wp.y > ct.r - 3. && wp.y < ct.g - 3.) discard; }
-        vec4 w = texture2D(sp, vMapUv); float g = clamp(1. - w.r - w.g - w.b - w.a, 0., 1.); vec3 n = normalize(wn); float stp = smoothstep(.62, .42, n.y); vec2 q = wp.xz; vec3 tw = triW(n);
-        ${sh ? `float dist = length(vViewPosition); if (g < .55 || stp > .5 || dist > 190.) discard; vec2 qx = dFdx(wp.zy), qX = dFdy(wp.zy), qz = dFdx(wp.xy), qZ = dFdy(wp.xy), gx = dFdx(wp.xz), gy = dFdy(wp.xz); float jt = texture2D(tG, (wp.xz + wp.y) * .11).g * .5 - .1; if (max(tw.x, tw.z) > tw.y + jt) { if (tw.x > tw.z) { q = wp.zy; gx = qx; gy = qX; } else { q = wp.xy; gx = qz; gy = qZ; } } vec2 f = textureGrad(fib, q * .085 + fh * .006, gx * .085, gy * .085).rg; float len = .45 + .75 * textureGrad(tG, q * .021, gx * .021, gy * .021).g; if (f.r * len * smoothstep(190., 120., dist)${OPEN ? ' * smoothstep(0., 16., min(236. - wp.x, 255. - abs(wp.z)))' : ''} < fh * .62) discard;
-        vec3 dt = tri(tG, wp, tw, .09) / .42; diffuseColor.rgb *= mix(vec3(1.), dt, .7) * (.62 + .75 * fh) * (.85 + .3 * f.g);` : `
-        vec3 dt = tri(tG, wp, tw, .09) * g + tri(tV, wp, tw, .125) * w.r + ${OPEN ? 'vec3(dot(texture2D(tA, q * .1).rgb, vec3(.333))) * vec3(1.06, 1., .92)' : 'texture2D(tA, q * .1).rgb'} * w.g + texture2D(tC, q.yx * .18).rgb * w.b + mix(vec3(dot(texture2D(tS, q * .13).rgb, vec3(.6, .3, .1))), texture2D(tS, q * .13).rgb, .25) * w.a;
+        vec4 w = texture2D(sp, vMapUv); float g = clamp(1. - w.r - w.g - w.b - w.a, 0., 1.); vec3 n = normalize(wn); float stp = smoothstep(.62, .42, n.y); vec2 q = wp.xz; vec3 tw = triW(n); tX = dFdx(wp); tY = dFdy(wp);
+        vec3 base = diffuseColor.rgb; float tip = 0., hue = 0.;
+        ${sh ? `float dist = length(vViewPosition); if (blades > .5 && g >= .55 && stp <= .5 && dist < 190.) {
+          vec3 vd = normalize(cameraPosition - wp); vec3 lean = (vd / max(dot(vd, n), .14) - n) * .42; vec2 a = wp.xz, sl = lean.xz, gx = tX.xz, gy = tY.xz; float jt = texture2D(tG, (wp.xz + wp.y) * .11).g * .5 - .1;
+          if (max(tw.x, tw.z) > tw.y + jt) { if (tw.x > tw.z) { a = wp.zy; sl = lean.zy; gx = tX.zy; gy = tY.zy; } else { a = wp.xy; sl = lean.xy; gx = tX.xy; gy = tY.xy; } }
+          float len = (.45 + .75 * textureGrad(tG, a * .021, gx * .021, gy * .021).g) * smoothstep(190., 120., dist)${OPEN ? ' * smoothstep(0., 16., min(236. - wp.x, 255. - abs(wp.z)))' : ''};
+          for (float h = 1.; h > .1; h -= .2) { if (len < h * .62) continue; vec2 f = textureGrad(fib, (a + sl * h) * .085 + h * .006, gx * .085, gy * .085).rg; if (f.r * len >= h * .62) { tip = h; hue = f.g; break; } } }
+        if (tip > 0.) { vec3 dt = tri(tG, wp, tw, .09) / .42; diffuseColor.rgb = base * mix(vec3(1.), dt, .7) * (.62 + .75 * tip) * (.85 + .3 * hue); } else {` : '{'}
+        vec3 dt = vec3(0.); if (g > .004) dt += tri(tG, wp, tw, .09) * g; if (w.r > .004) dt += tri(tV, wp, tw, .125) * w.r; if (w.g > .004) dt += ${OPEN ? 'vec3(dot(flat2(tA, .1), vec3(.333))) * vec3(1.06, 1., .92)' : 'flat2(tA, .1)'} * w.g; if (w.b > .004) dt += textureGrad(tC, q.yx * .18, tX.zx * .18, tY.zx * .18).rgb * w.b; if (w.a > .004) { vec3 so = flat2(tS, .13); dt += mix(vec3(dot(so, vec3(.6, .3, .1))), so, .25) * w.a; }
         dt /= max(g + w.r + w.g + w.b + w.a, .2) * .42; vec3 big = tri(tG, wp, tw, .017) / .42; diffuseColor.rgb *= dt * mix(vec3(1.), big, .45 * g + .12);
-        vec3 rk = (abs(n.x) > abs(n.z) ? texture2D(tR, vec2(wp.z, wp.y) * .077).rgb : texture2D(tR, vec2(wp.x, wp.y) * .077).rgb) / .42 * vec3(.50, .45, .36); diffuseColor.rgb = mix(diffuseColor.rgb, rk, stp * max(step(w.r + w.g + w.b, .5), smoothstep(.55, .38, n.y)));`}`);
+        if (stp > 0.) { vec3 rk = side(tR, n, .077) / .42 * vec3(.50, .45, .36); diffuseColor.rgb = mix(diffuseColor.rgb, rk, stp * max(step(w.r + w.g + w.b, .5), smoothstep(.55, .38, n.y))); } }`);
     };
     return mat;
   };
-  const mat = ground(0), fur = hq ? [.2, .4, .6, .8, 1].map(ground) : [];
+  const mat = ground();
 
   const grp = new THREE.Group(), CH = 5;
   const nearEdge = (x, z) => { let m = 1e9, r = [x, z]; for (let i = 0; i < POLY.length; i++) { const q = segNear(x, z, POLY[i], POLY[(i + 1) % POLY.length]); if (q[0] < m) { m = q[0]; r = [q[2], q[3]]; } } return r; };
@@ -184,7 +193,7 @@ export function buildTerrain(paths, hq) {
     }
     if (!I.length) continue;
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); geo.setIndex(I);
-    const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; grp.add(m); fur.forEach(f => { const s = new THREE.Mesh(geo, f); s.receiveShadow = true; s.name = 'fur'; grp.add(s); });
+    const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; m.renderOrder = 3; grp.add(m); // costly ground comes after all that stands on it
   }
 
   // Board under the engine depot and staging yard: bare MDF, painted gravel towards the depot.

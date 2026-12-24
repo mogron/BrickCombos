@@ -3,7 +3,7 @@ import { OrbitControls } from '../vendor/OrbitControls.js';
 import { initMaterials, mats, Kit, clamp, smooth, OPEN } from './util.js';
 import { makePaths, offGround } from './layout.js';
 import { buildTrack } from './track.js';
-import { computeHeights, buildTerrain, setOuter, height, occupied } from './terrain.js';
+import { computeHeights, buildTerrain, setOuter, blades, height, occupied } from './terrain.js';
 import { buildScenery, setKit } from './scenery.js';
 import { buildNature } from './nature.js';
 import { buildRoom, ceil } from './room.js';
@@ -53,7 +53,7 @@ async function start() {
   let film = null; setLight(0);
   scene.environment = OPEN ? skyEnv(renderer) : roomEnv(renderer); scene.traverse(o => { if (o.material) [].concat(o.material).forEach(patch); });
 
-  let lean = 0; const furs = []; scene.traverse(o => { if (o.name === 'fur') { o.geometry.computeBoundingSphere(); furs.push(o); } }); const size = () => { const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio || 1, hq ? 2 : 1.25); renderer.setPixelRatio(pr); renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = clamp(46 * Math.pow(1.5 / cam.aspect, .55), 40, 74); // On a phone the open panel covers the lower part: centre the picture in what stays free.
+  let lean = 0; const size = () => { const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio || 1, hq ? 2 : 1.25); renderer.setPixelRatio(pr); renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = clamp(46 * Math.pow(1.5 / cam.aspect, .55), 40, 74); // On a phone the open panel covers the lower part: centre the picture in what stays free.
     const pn = !film?.on && $(document.body.dataset.tab), top = pn && w <= 760 && h > 560 ? pn.getBoundingClientRect().top : 0, dy = top > 0 ? Math.max(0, (h - top) / 2 - 50) : 0; if (dy) cam.setViewOffset(w, h, 0, Math.round(dy), w, h); else cam.clearViewOffset();
     cam.updateProjectionMatrix(); sim.smoke.mat.uniforms.px.value = h * pr / (2 * Math.tan(cam.fov * Math.PI / 360)); };
   addEventListener('resize', size); size();
@@ -146,7 +146,7 @@ async function start() {
     if ((ui += dt) > .12) { ui = 0; $('kmh').firstChild.nodeValue = sim.kmh(sel) + ' '; $('stat').textContent = sel.status; if (sel.shuttle || sel.turn === false) $('dir').textContent = sel.dir > 0 ? 'Reverse' : 'Forward'; for (const [id, L] of Object.entries(lines)) { const o = sim.E[id].own; for (const l of L) { l.style.stroke = o ? o.color : ''; l.classList.toggle('own', !!o); } } dots.forEach((d, i) => { const p = sim.pos(sim.trains[i], sim.trains[i].head - 6); d.g.setAttribute('transform', `translate(${p[0].toFixed(1)} ${p[2].toFixed(1)})`); d.c.setAttribute('r', sim.trains[i] === sel ? 13 : 9); }); snd.update(ear(), dark); if (mode === 'person') tell(); }
     // drop resolution once if the device cannot keep up
     acc += dt; slow++; if (acc > 4) { fps = slow / acc; if ($('fps')) $('fps').textContent = Math.round(fps) + ' frames per second'; acc = slow = 0; if (fps < 25 && !q.has('shot') && !lean) { lean = 1; } else if (fps < 22 && !q.has('shot') && renderer.getPixelRatio() > 1) renderer.setPixelRatio(Math.max(.9, renderer.getPixelRatio() * .75)), size2(); }
-    for (const f of furs) f.visible = !lean && cam.position.distanceTo(f.geometry.boundingSphere.center) - f.geometry.boundingSphere.radius < 190; renderer.render(scene, cam);
+    blades.value = lean ? 0 : 1; renderer.render(scene, cam);
   };
   const size2 = () => renderer.setSize(innerWidth, innerHeight, false);
   pick(sim.trains[0]); await step(96, 'Switching on the lights…'); bakeHeights(renderer, scene, [deep, room.grp, room.up, sim.smoke.p, glow, heads, ...(dome ? [dome, life.g] : []), ...sim.trains.flatMap(t => t.cars.map(c => c.g))]); renderer.shadowMap.needsUpdate = true; frame(performance.now()); room.up.visible = true;

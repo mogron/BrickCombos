@@ -121,10 +121,10 @@ function groundMat([map, sp], E) {
   m.onBeforeCompile = s => { Object.assign(s.uniforms, { sp: { value: sp }, tG: { value: photo.grass }, tV: { value: photo.gravel }, tA: { value: photo.asphalt }, tS: { value: photo.soil }, tR: { value: photo.rock } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 wp, wn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nwp = position; wn = normal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D sp, tG, tV, tA, tS, tR; varying vec3 wp, wn;' + TRI).replace('#include <map_fragment>', `#include <map_fragment>
-      { vec3 w = texture2D(sp, vMapUv).rgb; float g = clamp(1. - w.r - w.g - w.b, 0., 1.); vec3 n = normalize(wn); vec2 q = wp.xz; vec3 tw = triW(n);
-        vec3 dt = (tri(tG, wp, tw, .09) * g + tri(tV, wp, tw, .125) * w.r + texture2D(tA, q * .1).rgb * w.g + mix(vec3(dot(texture2D(tS, q * .13).rgb, vec3(.6, .3, .1))), texture2D(tS, q * .13).rgb, .25) * w.b) / (max(g + w.r + w.g + w.b, .2) * .42);
-        vec3 big = tri(tG, wp, tw, .017) / .42, huge = tri(tG, wp.zyx, tw.zyx, .0031) / .42; diffuseColor.rgb *= dt * mix(vec3(1.), big, .4 * g + .1) * mix(vec3(1.), huge, .35 * g);
-        vec3 rk = (abs(n.x) > abs(n.z) ? texture2D(tR, wp.zy * .077).rgb : texture2D(tR, wp.xy * .077).rgb) / .42 * vec3(.33, .30, .235); diffuseColor.rgb = mix(diffuseColor.rgb, rk, smoothstep(.66, .46, n.y) * max(step(w.r + w.g, .5), smoothstep(.6, .42, n.y))); }`); };
+      { vec3 w = texture2D(sp, vMapUv).rgb; float g = clamp(1. - w.r - w.g - w.b, 0., 1.); vec3 n = normalize(wn); vec2 q = wp.xz; vec3 tw = triW(n), dt = vec3(0.); tX = dFdx(wp); tY = dFdy(wp);
+        if (g > .004) dt += tri(tG, wp, tw, .09) * g; if (w.r > .004) dt += tri(tV, wp, tw, .125) * w.r; if (w.g > .004) dt += flat2(tA, .1) * w.g; if (w.b > .004) { vec3 so = flat2(tS, .13); dt += mix(vec3(dot(so, vec3(.6, .3, .1))), so, .25) * w.b; } dt /= max(g + w.r + w.g + w.b, .2) * .42;
+        vec3 big = tri(tG, wp, tw, .017) / .42, huge = tri(tG, wp.zyx, tw.zyx, .0031, tX.zyx, tY.zyx) / .42; diffuseColor.rgb *= dt * mix(vec3(1.), big, .4 * g + .1) * mix(vec3(1.), huge, .35 * g);
+        if (n.y < .66) { vec3 rk = side(tR, n, .077) / .42 * vec3(.33, .30, .235); diffuseColor.rgb = mix(diffuseColor.rgb, rk, smoothstep(.66, .46, n.y) * max(step(w.r + w.g, .5), smoothstep(.6, .42, n.y))); } }`); };
   return m;
 }
 function apron(mat, E) { // a strip of ground hanging from the rim of the layout, so that no light shows between it and the land around
@@ -136,7 +136,7 @@ function sheet(g, mat, hole, chunks) {
   for (let j = 0; j < g.n; j++) for (let i = 0; i < g.n; i++) { v.set(at(i - 1, j) - at(i + 1, j), 2 * g.s, at(i, j - 1) - at(i, j + 1)).normalize().toArray(N, (j * g.n + i) * 3); }
   const c = Math.ceil((g.n - 1) / chunks); for (let cj = 0; cj < g.n - 1; cj += c) for (let ci = 0; ci < g.n - 1; ci += c) { const P = [], Q = [], U = [], I = [], map = new Map(), id = (i, j) => { const k = j * g.n + i; let q = map.get(k); if (q === undefined) { const x = g.a + i * g.s, z = g.a + j * g.s, l = !hole && inLayout(x, z); q = P.length / 3; map.set(k, q); P.push(x, l ? Math.min(height(x, z), g.h[k]) - .45 : g.h[k], z); Q.push(N[k * 3], N[k * 3 + 1], N[k * 3 + 2]); U.push((x + E) / (2 * E), (z + E) / (2 * E)); } return q; };
     for (let j = cj; j < Math.min(cj + c, g.n - 1); j++) for (let i = ci; i < Math.min(ci + c, g.n - 1); i++) { const x = g.a + i * g.s, z = g.a + j * g.s, s = g.s; if (hole ? x >= -NEAR && x + s <= NEAR && z >= -NEAR && z + s <= NEAR : inLayout(x, z) && inLayout(x + s, z) && inLayout(x, z + s) && inLayout(x + s, z + s)) continue; const a = id(i, j), b = id(i + 1, j), e = id(i, j + 1), f = id(i + 1, j + 1); I.push(a, e, b, b, e, f); }
-    if (!I.length) continue; const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(Q, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); q.setIndex(I); const m = new THREE.Mesh(q, mat); m.receiveShadow = true; m.castShadow = !hole; grp.add(m); }
+    if (!I.length) continue; const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(Q, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); q.setIndex(I); const m = new THREE.Mesh(q, mat); m.receiveShadow = true; m.castShadow = !hole; m.renderOrder = hole ? 3.2 : 3.1; grp.add(m); }
   return grp;
 }
 const T0 = { value: 0 };
@@ -224,7 +224,7 @@ export function sky() {
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }` });
-  const s = new THREE.Mesh(new THREE.SphereGeometry(3600, 32, 24), m); s.frustumCulled = false; s.renderOrder = -5; return s;
+  const s = new THREE.Mesh(new THREE.SphereGeometry(3600, 32, 24), m); s.frustumCulled = false; s.renderOrder = 5; /* last: only where nothing hides it */ return s;
 }
 export function skyEnv(renderer) {
   const s = new THREE.Scene(), d = sky(); d.scale.setScalar(.01); s.add(d); const g = new THREE.Mesh(new THREE.CircleGeometry(35, 24), new THREE.MeshBasicMaterial({ color: 0x4c5230 })); g.rotation.x = -PI / 2; g.position.y = -1.5; s.add(g);

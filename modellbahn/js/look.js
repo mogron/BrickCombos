@@ -15,6 +15,15 @@ const stain = () => { const n = 128, d = new Uint8Array(n * n * 4), g = [4, 8, 1
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { let v = 0, a = .5; for (const [c, t] of g) { const X = x / n * c, Y = y / n * c, i = X | 0, j = Y | 0, u = X - i, w = Y - j, q = (p, r) => t[(p % c) + (r % c) * c]; v += a * ((q(i, j) * (1 - u) + q(i + 1, j) * u) * (1 - w) + (q(i, j + 1) * (1 - u) + q(i + 1, j + 1) * u) * w); a *= .6; } d.fill(Math.min(255, v / 1.153 * 255), (y * n + x) * 4, (y * n + x) * 4 + 3); d[(y * n + x) * 4 + 3] = 255; }
   const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; };
 export const U = { dirt: { value: stain() }, hTex: { value: null }, hm: { value: 0 }, aoK: { value: 1 }, pool: { value: 1 }, head: { value: 0 }, eve: { value: 0 }, cave: { value: 0 } };
+// The same picture for less work: lamps are only added up at dusk, the soft edge of a shadow only where there is an edge, and matt surfaces read the sky once.
+const swap = (s, a, b) => { if (!s.includes(a)) console.warn('shader part not found:', a.slice(0, 60)); return s.replace(a, b); };
+const LIGHTS = (() => { let s = THREE.ShaderChunk.lights_fragment_begin; const a = s.indexOf('#pragma unroll_loop_start'), end = '#pragma unroll_loop_end', b = s.indexOf(end) + end.length;
+  s = s.slice(0, a) + 'if (eve > .001) {\n' + s.slice(a, b).replace('RE_Direct( directLight', 'if (directLight.visible) RE_Direct( directLight') + '\n}' + s.slice(b);
+  return swap(s, '( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap', '( receiveShadow && dot( geometryNormal, directLight.direction ) > 0. ) ? getShadow( directionalShadowMap'); })();
+const MAPS = swap(THREE.ShaderChunk.lights_fragment_maps, 'radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );', 'if (material.roughness > .86) radiance += iblIrradiance * RECIPROCAL_PI; else radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );');
+const SHADE = (() => { const s = THREE.ShaderChunk.shadowmap_pars_fragment, a = s.indexOf('shadow = (', s.indexOf('defined( SHADOWMAP_TYPE_PCF_SOFT )')), e = '* ( 1.0 / 9.0 );', b = s.indexOf(e, a) + e.length, tap = (x, y) => `texture2DCompare( shadowMap, uv + texelSize * vec2( ${x}, ${y} ), shadowCoord.z )`;
+  return s.slice(0, a) + `float k5 = ${[['-1.', '-1.'], ['2.', '-1.'], ['-1.', '2.'], ['2.', '2.'], ['.5', '.5']].map(q => tap(...q)).join(' + ')};
+  if (k5 < .5) shadow = 0.; else if (k5 > 4.5) shadow = 1.; else ` + s.slice(a, b) + s.slice(b); })();
 const BOX = [-222, -262, 464, 524]; // x0, z0, width, depth covered by the height map
 const POOLS = [[165, -95], [172, 40], [118, 150], [60, 225], [-70, 228], [0, -205], [118, -200], [-135, -150], [-150, -70]];
 const VERT = `
@@ -32,8 +41,8 @@ float aoV = 1., aoP = 1.;
     vec3 o = clamp((h - vec3(.12, .3, .9)) / vec3(1.5, 4.2, 13.), 0., 1.);
     aoV = mix(1., (1. - .52 * o.x) * (1. - .55 * o.y) * (1. - .45 * o.z), aoK);
   }
-  float l = 0.; ${POOLS.map(p => `l += exp(-dot(vAO.xz - vec2(${p[0]}., ${p[1]}.), vAO.xz - vec2(${p[0]}., ${p[1]}.)) / 5200.);`).join(' ')}
-  aoP = mix(1., .66 + .5 * min(l, 1.1), pool);
+  ${OPEN ? '' : `float l = 0.; ${POOLS.map(p => `l += exp(-dot(vAO.xz - vec2(${p[0]}., ${p[1]}.), vAO.xz - vec2(${p[0]}., ${p[1]}.)) / 5200.);`).join(' ')}
+  aoP = mix(1., .66 + .5 * min(l, 1.1), pool);`}
 }
 reflectedLight.indirectDiffuse *= aoV * mix(1., aoP, .6); reflectedLight.indirectSpecular *= aoV * aoV;
 reflectedLight.directDiffuse *= mix(1., aoV, .45) * aoP; reflectedLight.directSpecular *= aoV * aoP;
@@ -46,7 +55,8 @@ export function patch(m) {
   m.onBeforeCompile = (s, r) => {
     prev.call(m, s, r); Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAO, vOb;').replace('#include <project_vertex>', VERT + '\n#include <project_vertex>');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vAO; varying vec3 vOb; uniform sampler2D hTex, dirt; uniform float hm, aoK, pool, head, cave;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vAO; varying vec3 vOb; uniform sampler2D hTex, dirt; uniform float hm, aoK, pool, head, cave;' + (s.fragmentShader.includes('uniform float eve') ? '' : '\nuniform float eve;'))
+      .replace('#include <lights_fragment_begin>', LIGHTS).replace('#include <lights_fragment_maps>', MAPS).replace('#include <shadowmap_pars_fragment>', SHADE)
       .replace('#include <aomap_fragment>', FRAG).replace('#include <color_fragment>', `#include <color_fragment>
 ${m.userData.clean ? '' : `{ float s1 = texture2D(dirt, vOb.xy * .037 + vOb.z * .023).r, s2 = texture2D(dirt, vOb.zy * .19 + vOb.x * .11).r; diffuseColor.rgb *= .74 + .3 * s1 + .22 * s2; diffuseColor.rgb = mix(diffuseColor.rgb, min(vec3(.34, .29, .23), diffuseColor.rgb * 1.7 + .012), .3 * smoothstep(.45, .75, s2)); }`}`).replace('#include <lights_physical_fragment>', `${m.userData.clean ? '' : `{ float up = smoothstep(.45, .95, (vec4(normal, 0.) * viewMatrix).y), g1 = texture2D(dirt, vOb.xz * .31).r, g2 = texture2D(dirt, vOb.xz * .06 + .4).r, du = up * (.03 + .24 * g1 * g2) * smoothstep(0., .03, dot(diffuseColor.rgb, vec3(.33))); diffuseColor.rgb = mix(diffuseColor.rgb, min(vec3(.36, .32, .26), diffuseColor.rgb * 2.6 + .006), du); roughnessFactor = mix(roughnessFactor, .95, min(1., du * 2.2)); } // dust settles on whatever faces up
 `}#include <lights_physical_fragment>`).replace('#include <dithering_fragment>', '#include <dithering_fragment>\nif (hm > .5) gl_FragColor = vec4(vAO.y, vAO.y, vAO.y, 1.);');
