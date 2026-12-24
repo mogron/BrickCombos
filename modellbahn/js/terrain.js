@@ -100,6 +100,9 @@ export function paintClasses() {
   g.lineCap = 'round'; g.lineJoin = 'round';
   for (const p of PAINT) { g.strokeStyle = TYPE[p.type]; g.lineWidth = p.w * sx; g.beginPath(); p.pts.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](...tr(q))); g.stroke(); }
   cls = g.getImageData(0, 0, mc.width, mc.height).data; MW = mc.width; MH = mc.height;
+  for (let j = 2; j < MH - 2; j++) for (let i = 2; i < MW - 2; i++) { // the soft rim of asphalt is not cobble: make it one or the other
+    const k = (i + j * MW) * 4, v = cls[k + 1]; if (v < 30 || v > 225 || cls[k] > 60 || cls[k + 2] > 60) continue; let same = 0, tar = 0; for (let b = -2; b <= 2; b++) for (let c = -2; c <= 2; c++) { const q = k + (c + b * MW) * 4; if (cls[q] < 60 && cls[q + 2] < 60) { if (cls[q + 1] > 225) tar++; else if (cls[q + 1] === 128) same++; } }
+    if (tar && same < 7) cls[k + 1] = v > 110 ? 255 : 0; }
   for (let j = 0; j < OH; j++) for (let i = 0; i < OW; i++) { const k = (clamp(i * sx | 0, 0, MW - 1) + clamp(j * sz | 0, 0, MH - 1) * MW) * 4, v = cls[k] + cls[k + 1] + cls[k + 2]; if (v > 90) { const sf = cls[k + 1] > 120 && cls[k + 2] > 120 || cls[k + 2] > 90 && cls[k] < 60; occ[i + j * OW] |= sf ? 16 : cls[k] > 120 && cls[k + 2] > 120 ? 8 : 2; } }
 
 }

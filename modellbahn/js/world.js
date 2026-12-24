@@ -36,7 +36,7 @@ export let BRIDGE2; // brook crossing: x, z, direction, deck height
 export const roadY = (x, z) => { let y = worldY(x, z); if (z > -52 && z < -28 && x > -372 && x < -272) y = Math.max(y, 2.42 - Math.max(0, Math.abs(x + 322) - 30) * .2); const [a, b, , h] = BRIDGE2, d = Math.hypot(x - a, z - b); return d < 14 ? Math.max(y, h + .02 - Math.max(0, d - 6.5) * .2) : y; };
 const EDGE = [];
 function edges() { // height of the rim all the way round, sampled every 5 cm
-  const put = (a, b, h) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 5); for (let i = 0; i <= n; i++) { const x = lerp(a[0], b[0], i / n), z = lerp(a[1], b[1], i / n); EDGE.push([x, z, h === undefined ? height(x, z) : h]); } };
+  const put = (a, b, h) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 5); for (let i = 0; i <= n; i++) { const x = lerp(a[0], b[0], i / n), z = lerp(a[1], b[1], i / n); EDGE.push([x, z, h === undefined ? height(x, z) : h, i, h]); } };
   for (let i = 1; i < 16; i++) put(POLY[i], POLY[i + 1]); put([-66, 126], [-67.4, 174]); put([-192, 255], [236, 255]); put([236, 255], [236, -255]); put([236, -255], [-78, -255]);
   for (const [a, b] of [[[-78, -172], [-95, -160]], [[-95, -160], [-95, -62]], [[-95, -62], [-165, -20]], [[-165, -20], [-165, 130]], [[-165, 130], [-150, 142]], [[-150, 142], [-69, 175]], [[-192, 255], [-215, 255]], [[-215, 255], [-215, -255]], [[-215, -255], [-78, -255]]]) put(a, b, 0);
 }
@@ -107,6 +107,8 @@ function paint(E, S) { // colour and surface maps for the square +-E
   if (E < 500) { both(q => { for (let a = 0; a < 6.3; a += .05) { let u = 60; for (let i = 0; i < 6; i++) { const t = lakeR(LAKE.x + Math.cos(a) * u, LAKE.z + Math.sin(a) * u); u *= 1.09 / t; } q[a ? 'lineTo' : 'moveTo'](...T([LAKE.x + Math.cos(a) * u, LAKE.z + Math.sin(a) * u])); } q.fill(); }, '#a39574', '#ff0000'); }
   for (const q of ROADS) { const a = q.kind === 'asphalt'; if (q.kind !== 'spur') stroke(q.p, q.w + 2.4, a ? '#8d8464' : '#837f50', a ? '#ff0000' : ''); stroke(q.p, q.w, a ? '#807d76' : '#a08f6c', a ? '#00ff00' : '#ff0000'); if (a && k > 1) { g.setLineDash([3 * k, 4 * k]); stroke(q.p, .3, '#e8e4d6'); g.setLineDash([]); } }
   if (E < 500) for (let i = 0; i < DPOLY.length; i++) { if (i === 1 || i === 8) continue; const [a, b] = [DPOLY[i], DPOLY[(i + 1) % DPOLY.length]], n = Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.6; for (let j = 0; j < n; j++) { const t = j / n, x = lerp(a[0], b[0], t) + (r() - .5) * 3, z = lerp(a[1], b[1], t) + (r() - .5) * 3, [p, q] = T([x, z]), u = (1.5 + r() * r() * 6) * k; if (Math.abs(x) < 72 || z > 262 || z > 250 && x > -186) continue; both(c2 => { c2.arc(p, q, u, 0, 7); c2.fill(); }, '#8b8066', '#ff0000'); } }
+  { const p = RIVER.map(q => [q[0], q[1]]), near = p.filter(q => Math.hypot(q[0] + 322, q[1] + 40) < 30); if (near.length > 1) { g.lineCap = w.lineCap = 'butt'; stroke(near, 58, '#6f6549', '#0000ff'); g.lineCap = w.lineCap = 'round'; } } // no road paint on the banks below the bridge
+  if (E < 500) for (let i = 0; i < 7; i++) { const [x, y] = T([lerp(127, 116, i / 6), lerp(141.5, 126, i / 6)]); g.globalAlpha = .5 * (1 - i / 7); g.fillStyle = '#a3987f'; g.beginPath(); g.arc(x, y, 2 * k, 0, 7); g.fill(); g.globalAlpha = 1; } // the yard's gravel carried out into the lane
   if (E < 500) for (const f of FARMS) { const [x, y] = T(f); both(q => { q.arc(x, y, 15 * k, 0, 7); q.fill(); }, '#a08f6c', '#ff0000'); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.CanvasTexture(m); for (const q of [t, s]) { q.flipY = false; q.anisotropy = 8; } return [t, s];
 }
@@ -125,6 +127,10 @@ function groundMat([map, sp], E) {
         vec3 rk = (abs(n.x) > abs(n.z) ? texture2D(tR, wp.zy * .077).rgb : texture2D(tR, wp.xy * .077).rgb) / .42 * vec3(.33, .30, .235); diffuseColor.rgb = mix(diffuseColor.rgb, rk, smoothstep(.66, .46, n.y) * max(step(w.r + w.g, .5), smoothstep(.6, .42, n.y))); }`); };
   return m;
 }
+function apron(mat, E) { // a strip of ground hanging from the rim of the layout, so that no light shows between it and the land around
+  const P = [], N = [], U = [], I = []; for (let i = 1; i < EDGE.length; i++) { const a = EDGE[i - 1], b = EDGE[i]; if (!b[3]) continue; for (let j = 0; j < 4; j++) { const o = P.length / 3; for (const t of [j / 4, (j + 1) / 4]) { const x = lerp(a[0], b[0], t), z = lerp(a[1], b[1], t), y = b[4] ?? height(x, z); for (const d of [.01, 1.3]) { P.push(x, y - d, z); N.push(0, 1, 0); U.push((x + E) / (2 * E), (z + E) / (2 * E)); } } I.push(o, o + 1, o + 2, o + 2, o + 1, o + 3, o, o + 2, o + 1, o + 2, o + 3, o + 1); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; return m;
+}
 function sheet(g, mat, hole, chunks) {
   const grp = new THREE.Group(), E = -g.a, N = new Float32Array(g.n * g.n * 3), v = new THREE.Vector3(), at = (i, j) => g.h[clamp(j, 0, g.n - 1) * g.n + clamp(i, 0, g.n - 1)];
   for (let j = 0; j < g.n; j++) for (let i = 0; i < g.n; i++) { v.set(at(i - 1, j) - at(i + 1, j), 2 * g.s, at(i, j - 1) - at(i, j + 1)).normalize().toArray(N, (j * g.n + i) * 3); }
@@ -134,12 +140,13 @@ function sheet(g, mat, hole, chunks) {
   return grp;
 }
 const T0 = { value: 0 };
-function water(mesh) {
-  const m = new THREE.MeshStandardMaterial({ color: 0x24382f, roughness: .09, metalness: .1, envMapIntensity: 1.5 }); m.userData.clean = 1; m.customProgramCacheKey = () => 'lake';
+function water(mesh, shore) { // shore: the lake grows shallow and clear towards its bank
+  const m = new THREE.MeshStandardMaterial({ color: 0x24382f, roughness: .09, metalness: .1, envMapIntensity: 1.5 }); m.userData.clean = 1; m.customProgramCacheKey = () => shore ? 'lake' : 'river'; if (shore) { m.transparent = true; mesh.renderOrder = -1; }
   m.onBeforeCompile = s => { s.uniforms.tm = T0; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 lp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nlp = position;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 lp; uniform float tm;\nvec2 rip(vec2 p){ vec2 g = vec2(0.); float a = 1.; for (int i = 0; i < 8; i++) { vec2 d = vec2(cos(float(i) * 2.4 + .6), sin(float(i) * 2.4 + .6)); float w = cos(dot(p, d) + tm * (.7 + float(i) * .23)) * a; g += d * w; p = p * 1.43 + d.yx * 1.7 + g * .12; a *= .84; } return g; }').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{ vec2 g = rip(lp.xz * .55) * .017 / (1. + length(vViewPosition) * .006); normal = normalize(normal + (viewMatrix * vec4(g.x, 0., g.y, 0.)).xyz); }').replace('#include <opaque_fragment>', `{ // the wood on the far shore mirrored in the lake: follow the reflected ray to the bank and see whether it ends in the trees
     vec2 S = vec2(${LAKE.rx * 1.2}, ${LAKE.rz * 1.2}), o = (lp.xz - vec2(${LAKE.x}., ${LAKE.z}.)) / S; vec3 rv = (vec4(reflect(-normalize(vViewPosition), normal), 0.) * viewMatrix).xyz; vec2 d = rv.xz / S; float a = dot(d, d), b = dot(o, d), c = dot(o, o) - 1.;
     if (c < 0. && rv.y > 0. && a > 1e-9) { float t = (-b + sqrt(b * b - a * c)) / a; vec2 p = (o + d * t) * S; float an = atan(p.y, p.x), y = rv.y * t, w = smoothstep(-3.0, -2.75, an) * smoothstep(-.34, -.6, an);
       float top = 13. + 2.6 * sin(an * 41.) + 1.9 * sin(an * 97. + 1.) + 1.2 * sin(an * 173.); outgoingLight *= mix(vec3(1.), vec3(.30, .36, .27), w * smoothstep(top + 2.5, top - 2.5, y)); } }
+  ${shore ? `{ vec2 e = lp.xz - vec2(${LAKE.x}., ${LAKE.z}.); float an = atan(e.y, e.x), q = length(e / vec2(${LAKE.rx}., ${LAKE.rz}.)) / (1. + .11 * sin(an * 3. + 1.) + .07 * sin(an * 5. + 2.) + .03 * sin(an * 11.)), k = clamp((q - .8) / .34, 0., 1.); diffuseColor.a = smoothstep(.1, 1.7, 6.8 - 10.4 * k * k * (3. - 2. * k)); }` : ''}
   #include <opaque_fragment>`); };
   mesh.material = m; mesh.receiveShadow = true; return mesh;
 }
@@ -176,9 +183,9 @@ function pylons(k, L) { const tops = []; for (const [x, z] of L) { const y = wor
 function bridge(k, L, w, y, spans) { // stone arches along a straight line
   const [a, b] = L, len = Math.hypot(b[0] - a[0], b[1] - a[1]); k.push((a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2, -Math.atan2(b[1] - a[1], b[0] - a[0])); const S = 0xb8a98c, s = len / spans; k.m('asphalt', 0x92959a).box(len, .5, w, 0, y - .5, 0); for (const q of [-1, 1]) k.m('stone', S).box(len, 1.6, .7, 0, y - .2, q * (w / 2 + .3));
   for (let i = 0; i < spans; i++) { const x = (i + .5) * s - len / 2, r = s / 2 - 1; for (const q of [-1, 1]) for (let j = 0; j < 10; j++) { const t0 = PI * j / 10, t1 = PI * (j + 1) / 10, f = Math.min(1, (y - 1 + 3) / r), P = [[x + Math.cos(t0) * r, -3 + Math.sin(t0) * r * f], [x + Math.cos(t1) * r, -3 + Math.sin(t1) * r * f]], z = q * (w / 2 + .6), quad = [[P[0][0], P[0][1], z], [P[0][0], y, z], [P[1][0], y, z], [P[1][0], P[1][1], z]]; k.m('stone', S).poly(q > 0 ? quad : quad.reverse()); if (q > 0) k.poly([[P[0][0], P[0][1], z], [P[1][0], P[1][1], z], [P[1][0], P[1][1], -z], [P[0][0], P[0][1], -z]], null, true); } }
-  for (let i = 0; i <= spans; i++) k.m('stone', S).box(2, y + 9, w + 1.6, i * s - len / 2, -9, 0).box(1.4, 6, w + 4, i * s - len / 2, -9, 0); k.pop();
+  for (let i = 0; i <= spans; i++) k.m('stone', S).box(2, y + 8.7, w + 1.6, i * s - len / 2, -9, 0).box(1.4, 6, w + 4, i * s - len / 2, -9, 0); k.pop();
 }
-export function boatAt(k, x, z, a, c, sail) { k.push(x, LAKE.y + .12, z, a); k.m('plank', 0x8a6e48).poly([[-2.75, .18, -.25], [-1.6, .18, .6], [1.4, .18, .6], [2.6, .18, .15], [2.6, .18, -.15], [1.4, .18, -.6], [-1.6, .18, -.6]], null, true); k.m('gloss', c); const rib = u => { const w = Math.sin(clamp((u + 1.05) / 2.05, 0, 1) * PI * .93) * 1; return [[u * 3, 1, -w], [u * 3, .05, -w * .6], [u * 3, .05, w * .6], [u * 3, 1, w]]; }; for (let i = -5; i < 5; i++) { const p = rib(i / 5), q = rib((i + 1) / 5); for (let j = 0; j < 3; j++) k.poly([p[j], q[j], q[j + 1], p[j + 1]], null, true); } k.m('plank', 0xa98a5c).box(.6, .1, 1.7, -.8, .65, 0).box(.6, .1, 1.7, .9, .65, 0); if (sail) { k.m('plain', 0x8a6a42).cyl(.09, .06, 9, .4, .3, 0, 6); k.m('plain', 0xf4f0e4).poly([[.2, 1.6, .05], [-2.8, 1.7, .5], [.3, 9, .05]], null, true).poly([[.6, 1.6, .05], [2.8, 1.3, .3], [.5, 8, .05]], null, true); } k.pop(); }
+export function boatAt(k, x, z, a, c, sail) { k.push(x, LAKE.y + .12, z, a); k.m('plank', 0x8a6e48).poly([[-2.6, .18, -.08], [-2.6, .18, .08], [-1.5, .18, .41], [0, .18, .6], [1.4, .18, .5], [2.6, .18, .15], [2.6, .18, -.15], [1.4, .18, -.5], [0, .18, -.6], [-1.5, .18, -.41]], null, true); k.m('gloss', c); const rib = u => { const w = Math.sin(clamp((u + 1.05) / 2.05, 0, 1) * PI * .93) * 1; return [[u * 3, 1, -w], [u * 3, .05, -w * .6], [u * 3, .05, w * .6], [u * 3, 1, w]]; }; for (let i = -5; i < 5; i++) { const p = rib(i / 5), q = rib((i + 1) / 5); for (let j = 0; j < 3; j++) k.poly([p[j], q[j], q[j + 1], p[j + 1]], null, true); } k.poly(rib(1), null, true).poly(rib(-1), null, true); k.m('plank', 0xa98a5c).box(.5, .1, 1.36, -.7, .65, 0).box(.5, .1, 1.42, .9, .65, 0); if (sail) { k.m('plain', 0x8a6a42).cyl(.09, .06, 9, .4, .3, 0, 6); k.m('plain', 0xf4f0e4).poly([[.2, 1.6, .05], [-2.8, 1.7, .5], [.3, 9, .05]], null, true).poly([[.6, 1.6, .05], [2.8, 1.3, .3], [.5, 8, .05]], null, true); } k.pop(); }
 function details() {
   const boat = (...a) => boatAt(k, ...a);
   const k = new Kit(77), Y = worldY; bridge(k, [[-352, -37.6], [-292, -43.4]], 6.4, 2.4, 4); 
@@ -226,8 +233,8 @@ export function skyEnv(renderer) {
 
 export function buildWorld(hq) {
   const grp = new THREE.Group(), near = paint(NEAR, hq ? 4096 : 2048), far = paint(FAR, 2048);
-  grp.add(sheet(gN, groundMat(near, NEAR), false, 4), sheet(gF, groundMat(far, FAR), true, 5));
-  { const s = new THREE.Shape(); for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283; s[i ? 'lineTo' : 'moveTo'](LAKE.x + Math.cos(a) * LAKE.rx * 1.35, -(LAKE.z + Math.sin(a) * LAKE.rz * 1.35)); } const g = new THREE.ShapeGeometry(s); g.rotateX(-PI / 2); g.translate(0, LAKE.y, 0); grp.add(water(new THREE.Mesh(g)), water(ribbon(RIVER, 25, RY)), water(ribbon(BROOK, 2.6)));
+  const nm = groundMat(near, NEAR); grp.add(sheet(gN, nm, false, 4), apron(nm, NEAR), sheet(gF, groundMat(far, FAR), true, 5));
+  { const s = new THREE.Shape(); for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283; s[i ? 'lineTo' : 'moveTo'](LAKE.x + Math.cos(a) * LAKE.rx * 1.35, -(LAKE.z + Math.sin(a) * LAKE.rz * 1.35)); } const g = new THREE.ShapeGeometry(s); g.rotateX(-PI / 2); g.translate(0, LAKE.y, 0); grp.add(water(new THREE.Mesh(g), 1), water(ribbon(RIVER, 25, RY)), water(ribbon(BROOK, 2.6)));
     for (const L of [[[112, -254.5], [110, -235], [109, -215], [108, -195], [106, -172], [102.6, -155.4]], [[210.5, -45], [198.4, -45]]]) { // the painted streams of the layout carry water out here
       const c = new THREE.CatmullRomCurve3(L.map(p => new THREE.Vector3(p[0], 0, p[1]))), n = Math.round(c.getLength() / .7), w = L.length > 2 ? 2 : 1.3, P = [], N = [], I = [];
       const C = [], Y = [], W = [[], []]; for (let i = 0; i <= n; i++) { const p = c.getPointAt(i / n), t = c.getTangentAt(i / n); C.push([p.x, p.z, t.x, t.z]); Y.push(height(p.x, p.z)); if (i) Y[i] = Math.min(Y[i], Y[i - 1] + .04); }
