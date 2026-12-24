@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/OrbitControls.js';
-import { initMaterials, mats, Kit, clamp, smooth, OPEN } from './util.js';
+import { initMaterials, mats, Kit, clamp, smooth, quarter, OPEN } from './util.js';
 import { makePaths, offGround } from './layout.js';
 import { buildTrack } from './track.js';
 import { computeHeights, buildTerrain, setOuter, blades, height, occupied } from './terrain.js';
 import { buildScenery, setKit } from './scenery.js';
-import { buildNature } from './nature.js';
+import { buildNature, treeDetail } from './nature.js';
+import { Stage } from './stage.js';
 import { buildRoom, ceil } from './room.js';
 import { lampPts } from './buildings.js';
 import { Sim, buildFleet, TURNOUTS } from './sim.js';
@@ -24,17 +25,17 @@ const step = async (p, m) => { $('msg').textContent = m; $('bar').firstChild.sty
 
 async function start() {
   const canvas = $('view'), coarse = matchMedia('(pointer:coarse)').matches; let hq = (store.get('mb-hq') ?? (coarse ? '0' : '1')) === '1'; $('hq').checked = hq;
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }), stage = new Stage(renderer, q.has('shot'));
   renderer.toneMapping = THREE.NeutralToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x1b1410);
   const cam = new THREE.PerspectiveCamera(50, 1, 1, OPEN ? 5000 : 1600), ctl = new OrbitControls(cam, canvas); ctl.enableDamping = true; ctl.dampingFactor = .12; ctl.minDistance = 8; ctl.maxDistance = 900; ctl.zoomSpeed = .8; ctl.maxPolarAngle = Math.PI * .62;
-  await step(8, 'Laying track…'); await loadPhotos(Math.min(hq ? 8 : 4, renderer.capabilities.getMaxAnisotropy())); initMaterials(hq); const P = makePaths(); await tick();
+  await step(8, 'Laying track…'); await loadPhotos(Math.min(hq ? 3 : 2, renderer.capabilities.getMaxAnisotropy())); initMaterials(hq); const P = makePaths(); await tick();
   await step(18, 'Shaping the hills…'); computeHeights(P); await tick();
   await step(34, 'Building the towns…'); const k = new Kit(11), dyn = { sem: [], barrier: [] }; setKit(k); buildScenery(k, P, dyn); await tick();
   await step(52, 'Painting roads and meadows…'); if (OPEN) { shapeWorld(); setOuter(worldY); } scene.add(buildTerrain(P, hq)); await tick();
   let world; if (OPEN) { await step(60, 'Laying out the countryside…'); await tick(); world = buildWorld(hq); scene.add(world); }
   await step(68, 'Planting trees…'); scene.add(buildNature(mats.rock, hq ? 1 : .55)); if (world) scene.add(world.userData.trees()); await tick();
-  await step(80, OPEN ? 'Hanging up the sky…' : 'Furnishing the attic…'); scene.add(k.build(), buildTrack(P)); const room = OPEN ? { grp: new THREE.Group(), up: new THREE.Group() } : buildRoom(new THREE.TextureLoader()); const dome = OPEN ? sky() : null; if (dome) { scene.add(dome); scene.fog = new THREE.FogExp2(0xc3d3e0, .00052); } scene.add(room.grp, room.up); await tick();
+  await step(80, OPEN ? 'Hanging up the sky…' : 'Furnishing the attic…'); const built = k.build(); scene.add(built, buildTrack(P)); const room = OPEN ? { grp: new THREE.Group(), up: new THREE.Group() } : buildRoom(new THREE.TextureLoader()); const dome = OPEN ? sky() : null; if (dome) { scene.add(dome); scene.fog = new THREE.FogExp2(0xc3d3e0, .00052); } scene.add(room.grp, room.up); await tick();
   await step(86, 'Digging the tunnels…'); const deep = buildUnderground(P); scene.add(deep); await tick();
   await step(90, 'Putting trains on the rails…'); const sim = new Sim(P, scene, dyn); buildFleet(sim); const life = OPEN ? new Life(scene, sim, hq, world.userData.low) : null, shower = OPEN ? rain(hq ? 2600 : 1500) : null; if (shower) scene.add(shower);
 
@@ -51,12 +52,13 @@ async function start() {
     // low sun: warm light and a glowing horizon; shower: grey sky, soft light
     const dn = 1 - n; sun.color.lerp(new THREE.Color(0xff9a50), g * .62 * dn); hemi.color.lerp(new THREE.Color(0xf0c0a8), g * .5 * dn); scene.fog.color.lerp(new THREE.Color(0xe6b48e), g * .62 * (1 - n * .7)).lerp(new THREE.Color(0x98a2ab).multiplyScalar(1 - n * .86), w * .85); scene.fog.density = .00052 + w * .0011 + (film?.on ? film.mist : 0); sun.intensity *= (1 - g * .22) * (1 - w * .66); hemi.intensity *= 1 + w * .15; scene.environmentIntensity *= 1 - w * .28; const du = dome.material.uniforms; du.g.value = g; du.w.value = w; } };
   let film = null; setLight(0);
+  const specks = [quarter(built), ...(world ? [quarter(world, 260)] : [])];
   scene.environment = OPEN ? skyEnv(renderer) : roomEnv(renderer); scene.traverse(o => { if (o.material) [].concat(o.material).forEach(patch); });
 
-  let lean = 0; const size = () => { const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio || 1, hq ? 2 : 1.25); renderer.setPixelRatio(pr); renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = clamp(46 * Math.pow(1.5 / cam.aspect, .55), 40, 74); // On a phone the open panel covers the lower part: centre the picture in what stays free.
+  const size = () => { const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio || 1, hq ? 2 : 1.25); stage.resize(w, h, pr); cam.aspect = w / h; cam.fov = clamp(46 * Math.pow(1.5 / cam.aspect, .55), 40, 74); // On a phone the open panel covers the lower part: centre the picture in what stays free.
     const pn = !film?.on && $(document.body.dataset.tab), top = pn && w <= 760 && h > 560 ? pn.getBoundingClientRect().top : 0, dy = top > 0 ? Math.max(0, (h - top) / 2 - 50) : 0; if (dy) cam.setViewOffset(w, h, 0, Math.round(dy), w, h); else cam.clearViewOffset();
-    cam.updateProjectionMatrix(); sim.smoke.mat.uniforms.px.value = h * pr / (2 * Math.tan(cam.fov * Math.PI / 360)); };
-  addEventListener('resize', size); size();
+    cam.updateProjectionMatrix(); grains(stage.scale); }; const grains = k => { sim.smoke.mat.uniforms.px.value = innerHeight * renderer.getPixelRatio() * k / (2 * Math.tan(cam.fov * Math.PI / 360)); gm.size = 9 * k; hm.size = 5 * k; };
+  addEventListener('resize', size); size(); stage.changed = grains;
 
   // ---- viewpoints
   const VIEWS = { Overview: OPEN ? [[-250, 210, 300], [30, 0, -30]] : [[-20, 96, 40], [150, 0, -110]], ...(OPEN ? { Lake: [[-88, 22, -70], [30, 0, 30]], Castle: [[60, 96, -330], [150, 70, -425]], 'River town': [[-290, 40, 60], [-430, 4, -40]], Fair: [[-41, 13, 8], [-71, 5.5, -21]], Football: [[20, 13, 111], [20, 0, 82]], 'Beer garden': [[104, 9, -153], [117, 1.6, -162]], Villager: [[0, 0, 0], [0, 0, 0]], 'Bus tour': [[0, 0, 0], [0, 0, 0]] } : {}), Station: [[66, 36, -111], [138, 5, -111]], Viaduct: [[92, 30, -140], [152, 10, -218]], Warehouse: [[108, 32, 60], [196, 6, 92]], Langenburg: [[34, 60, 104], [36, 24, 232]], Schlechtbach: [[8, 46, -128], [2, 15, -214]], Vineyard: [[58, 48, -150], [56, 22, -228]], Depot: [[-84, 34, -72], [-146, 2, -148]], Staging: [[-100, 40, 96], [-206, 0, 30]], 'Hidden halt': [[-25.6, 4.7, 241.6], [-9, 3, 244.6]], Grotto: [[-34, 5, -243.4], [-18, 3.2, -237.4]], 'Spiral shaft': [[8.6, 9.4, 200], [-14, 6.5, 176]], 'Hidden yard': [[-182, 11, 222], [-140, 4, 238]], 'From above': [[10, 620, 260], [10, 0, 10]] };
@@ -120,10 +122,10 @@ async function start() {
   const dots = sim.trains.map(t => { const g = el('g', { class: 'sw' }); el('circle', { r: 22, fill: '#0000' }, g); const c = el('circle', { r: 9, fill: t.color, stroke: '#fff', 'stroke-width': 3 }, g); g.onclick = () => { pick(t); $('hint').textContent = `Driving ${t.name}.`; }; return { g, c }; });
 
   // ---- loop
-  const tmp = new THREE.Vector3(), pv = new THREE.Vector3(); let dark = 0, last = performance.now(), ui = 0, acc = 0, fps = 60, slow = 0;
+  const tmp = new THREE.Vector3(), pv = new THREE.Vector3(); let dark = 0, last = performance.now(), ui = 0, fps = 0;
   let near = 27, rode = false;
   const frame = now => {
-    const dt = Math.min(.05, (now - last) / 1000); last = now; if (document.hidden) return; sim.step(dt); if (sel.turn && Math.abs(sel.v) < .3) { sel.turn = false; flip(sel); }
+    const real = now - last, dt = Math.min(.05, real / 1000); last = now; if (document.hidden) return; sim.step(dt); if (sel.turn && Math.abs(sel.v) < .3) { sel.turn = false; flip(sel); }
     if (OPEN) passTime(dt); else if (night !== nightT) { night = clamp(night + Math.sign(nightT - night) * dt * 1.2, 0, 1); setLight(night); }
     if (tween) { tween.t += dt * 1000 / tween.ms; const e = tween.t >= 1 ? 1 : tween.t * tween.t * (3 - 2 * tween.t); cam.position.lerpVectors(tween.a, tween.b, e); ctl.target.lerpVectors(tween.c, tween.d, e); if (tween.t >= 1) tween = null; }
     if (film?.on) roll(dt);
@@ -144,13 +146,11 @@ async function start() {
     room.up.visible = cam.position.y < ceil(cam.position.x) + 4 && Math.abs(cam.position.z) < 262;
     let n = 0; const hp = hg.attributes.position; for (const t of sim.trains) { const c = t.dir > 0 ? t.cars[0] : t.cars[t.cars.length - 1]; for (const l of c.v.lamps) if (n < 20) { tmp.set(l[0] * (c.v.kind === 'railbus' && t.dir < 0 ? 1 : 1), l[1], l[2]).applyMatrix4(c.g.matrixWorld); hp.setXYZ(n++, tmp.x, tmp.y, tmp.z); } } hg.setDrawRange(0, n); hp.needsUpdate = true;
     if ((ui += dt) > .12) { ui = 0; $('kmh').firstChild.nodeValue = sim.kmh(sel) + ' '; $('stat').textContent = sel.status; if (sel.shuttle || sel.turn === false) $('dir').textContent = sel.dir > 0 ? 'Reverse' : 'Forward'; for (const [id, L] of Object.entries(lines)) { const o = sim.E[id].own; for (const l of L) { l.style.stroke = o ? o.color : ''; l.classList.toggle('own', !!o); } } dots.forEach((d, i) => { const p = sim.pos(sim.trains[i], sim.trains[i].head - 6); d.g.setAttribute('transform', `translate(${p[0].toFixed(1)} ${p[2].toFixed(1)})`); d.c.setAttribute('r', sim.trains[i] === sel ? 13 : 9); }); snd.update(ear(), dark); if (mode === 'person') tell(); }
-    // drop resolution once if the device cannot keep up
-    acc += dt; slow++; if (acc > 4) { fps = slow / acc; if ($('fps')) $('fps').textContent = Math.round(fps) + ' frames per second'; acc = slow = 0; if (fps < 25 && !q.has('shot') && !lean) { lean = 1; } else if (fps < 22 && !q.has('shot') && renderer.getPixelRatio() > 1) renderer.setPixelRatio(Math.max(.9, renderer.getPixelRatio() * .75)), size2(); }
-    blades.value = lean ? 0 : 1; renderer.render(scene, cam);
+    stage.pace(real); if (stage.fps !== fps) { fps = stage.fps; if ($('fps')) $('fps').textContent = Math.round(fps) + ' frames per second'; }
+    blades.value = stage.lean ? 0 : 1; stage.render(scene, cam); treeDetail(cam.position); specks.forEach(f => f(cam.position)); // after the picture, so that the first one still bakes full shadows
   };
-  const size2 = () => renderer.setSize(innerWidth, innerHeight, false);
   pick(sim.trains[0]); await step(96, 'Switching on the lights…'); bakeHeights(renderer, scene, [deep, room.grp, room.up, sim.smoke.p, glow, heads, ...(dome ? [dome, life.g] : []), ...sim.trains.flatMap(t => t.cars.map(c => c.g))]); renderer.shadowMap.needsUpdate = true; frame(performance.now()); room.up.visible = true;
   $('bar').firstChild.style.width = '100%'; $('load').classList.add('off'); setTimeout(() => $('load').hidden = true, 600); if (innerWidth > 760) document.body.dataset.tab = 'cab'; [...$('tabs').children][0].setAttribute('aria-pressed', 'true'); size();
-  window.__mats = mats; window.__sim = { gone: buildNature.gone, deep, sim, cam, ctl, renderer, scene, goTo, life, worldY, setLight, night: n => { if (OPEN) { life.hour = n > .5 ? 21.5 : 12; life.jump = 2; shown = -1; pass = false; passTime(0); } else { night = nightT = n; setLight(n); } }, hour: (h, w = 0) => { life.hour = h; life.jump = 2; shown = -1; pass = false; rainT = wet = w; spell = 999; passTime(0); }, play, stop, get film() { return film; }, meet, U, setMode, pick, height, P, frame }; if (!q.has('shot')) renderer.setAnimationLoop(frame);
+  window.__mats = mats; window.__sim = { gone: buildNature.gone, deep, sim, cam, ctl, renderer, stage, scene, goTo, life, worldY, setLight, night: n => { if (OPEN) { life.hour = n > .5 ? 21.5 : 12; life.jump = 2; shown = -1; pass = false; passTime(0); } else { night = nightT = n; setLight(n); } }, hour: (h, w = 0) => { life.hour = h; life.jump = 2; shown = -1; pass = false; rainT = wet = w; spell = 999; passTime(0); }, play, stop, get film() { return film; }, meet, U, setMode, pick, height, P, frame }; if (!q.has('shot')) renderer.setAnimationLoop(frame);
 }
 start().catch(e => { console.error(e); $('msg').textContent = 'The model could not start: ' + e.message + '. It needs a browser with WebGL 2.'; });

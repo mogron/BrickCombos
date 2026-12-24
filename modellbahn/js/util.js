@@ -274,6 +274,19 @@ export class Kit {
   }
 }
 
+// Cuts big static meshes into squares, so that what lies outside the view is not drawn; parts smaller than a pixel from afar are kept apart and left out there.
+export function quarter(root, size = 150, fine = .3, reach = 300) {
+  const L = []; root.updateMatrixWorld(true); root.traverse(m => { if (m.isMesh && !m.isInstancedMesh && m.geometry.index?.count > 36000 && !Array.isArray(m.material)) L.push(m); }); const small = [];
+  for (const m of L) {
+    const g = m.geometry, p = g.attributes.position.array, ix = g.index.array, cells = new Map(), F = fine * fine;
+    for (let i = 0; i < ix.length; i += 3) { const a = ix[i] * 3, b = ix[i + 1] * 3, c = ix[i + 2] * 3, e = (u, v) => (p[u] - p[v]) ** 2 + (p[u + 1] - p[v + 1]) ** 2 + (p[u + 2] - p[v + 2]) ** 2, k = Math.floor(p[a] / size) + '|' + Math.floor(p[a + 2] / size) + (Math.max(e(a, b), e(b, c), e(c, a)) < F ? 's' : ''); let l = cells.get(k); if (!l) cells.set(k, l = []); l.push(ix[i], ix[i + 1], ix[i + 2]); }
+    for (const [k, l] of cells) { const q = new THREE.BufferGeometry(); for (const n in g.attributes) q.setAttribute(n, g.attributes[n]); q.setIndex(l); const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (const i of l) for (let d = 0; d < 3; d++) { const v = p[i * 3 + d]; if (v < lo[d]) lo[d] = v; if (v > hi[d]) hi[d] = v; } q.boundingSphere = new THREE.Sphere(new THREE.Vector3((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2), Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2);
+      const o = new THREE.Mesh(q, m.material); o.name = m.name; o.castShadow = m.castShadow; o.receiveShadow = m.receiveShadow; o.renderOrder = m.renderOrder; o.position.copy(m.position); o.quaternion.copy(m.quaternion); o.scale.copy(m.scale); m.parent.add(o); if (k.endsWith('s')) small.push(o); }
+    m.parent.remove(m);
+  }
+  const c = new THREE.Vector3(); return eye => { for (const o of small) { const b = o.geometry.boundingSphere; o.visible = eye.distanceTo(c.copy(b.center).applyMatrix4(o.matrixWorld)) - b.radius < reach; } };
+}
+
 // Footprints of all houses, so that no tree crown grows through a wall or a roof.
 const HOUSES = [];
 export function claim(k, w, d) { const e = k.M.elements; HOUSES.push([e[12], e[14], e[0], e[2], w / 2, d / 2]); } // e[0], e[2]: cosine and minus sine of the turn

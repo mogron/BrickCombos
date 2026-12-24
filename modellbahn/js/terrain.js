@@ -141,7 +141,7 @@ export function buildTerrain(paths, hq) {
     const e = 1; d[o] = r * e; d[o + 1] = gg * e; d[o + 2] = b * e; d[o + 3] = 255;
   }
   cg.putImageData(im, 0, 0);
-  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; map.flipY = false;
+  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; map.flipY = false;
   const st = new THREE.DataTexture(sp, WT, TH / 2); st.magFilter = THREE.LinearFilter; st.minFilter = THREE.LinearMipmapLinearFilter; st.generateMipmaps = true; st.needsUpdate = true;
   const fd = new Uint8Array(256 * 256 * 4), R = rng(4); for (let i = 0; i < fd.length; i += 4) { fd[i] = R() * 255; fd[i + 1] = R() * 255; fd[i + 3] = 255; }
   const ft = new THREE.DataTexture(fd, 256, 256); ft.wrapS = ft.wrapT = THREE.RepeatWrapping; ft.magFilter = THREE.LinearFilter; ft.minFilter = THREE.LinearMipmapLinearFilter; ft.generateMipmaps = true; ft.needsUpdate = true;
@@ -152,7 +152,7 @@ export function buildTerrain(paths, hq) {
   const uni = { cut: { value: ctx2 }, sp: { value: st }, fib: { value: ft }, tG: { value: photo.grass }, tV: { value: photo.gravel }, tA: { value: photo.asphalt }, tC: { value: photo.cobble }, tS: { value: photo.soil }, tR: { value: photo.rock } };
   // The static grass stands in the same pass as the ground: the line of sight is followed down through five heights until it meets a blade.
   const ground = () => {
-    const mat = new THREE.MeshStandardMaterial({ map, roughness: 1, side: THREE.FrontSide, name: 'terrain' }), sh = hq; mat.userData.clean = 1; mat.customProgramCacheKey = () => 'ground' + (sh ? 'fur' : '');
+    const mat = new THREE.MeshStandardMaterial({ map, roughness: 1, side: THREE.FrontSide, name: 'terrain' }), sh = hq; mat.userData.clean = mat.userData.matt = 1; mat.customProgramCacheKey = () => 'ground' + (sh ? 'fur' : '');
     mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, uni, { blades });
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 wp, wn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nwp = position; wn = normal;');
@@ -167,7 +167,7 @@ export function buildTerrain(paths, hq) {
           for (float h = 1.; h > .1; h -= .2) { if (len < h * .62) continue; vec2 f = textureGrad(fib, (a + sl * h) * .085 + h * .006, gx * .085, gy * .085).rg; if (f.r * len >= h * .62) { tip = h; hue = f.g; break; } } }
         if (tip > 0.) { vec3 dt = tri(tG, wp, tw, .09) / .42; diffuseColor.rgb = base * mix(vec3(1.), dt, .7) * (.62 + .75 * tip) * (.85 + .3 * hue); } else {` : '{'}
         vec3 dt = vec3(0.); if (g > .004) dt += tri(tG, wp, tw, .09) * g; if (w.r > .004) dt += tri(tV, wp, tw, .125) * w.r; if (w.g > .004) dt += ${OPEN ? 'vec3(dot(flat2(tA, .1), vec3(.333))) * vec3(1.06, 1., .92)' : 'flat2(tA, .1)'} * w.g; if (w.b > .004) dt += textureGrad(tC, q.yx * .18, tX.zx * .18, tY.zx * .18).rgb * w.b; if (w.a > .004) { vec3 so = flat2(tS, .13); dt += mix(vec3(dot(so, vec3(.6, .3, .1))), so, .25) * w.a; }
-        dt /= max(g + w.r + w.g + w.b + w.a, .2) * .42; vec3 big = tri(tG, wp, tw, .017) / .42; diffuseColor.rgb *= dt * mix(vec3(1.), big, .45 * g + .12);
+        dt /= max(g + w.r + w.g + w.b + w.a, .2) * .42; vec3 big = textureGrad(tG, wp.xz * .017, tX.xz * .017, tY.xz * .017).rgb / .42; diffuseColor.rgb *= dt * mix(vec3(1.), big, .45 * g + .12);
         if (stp > 0.) { vec3 rk = side(tR, n, .077) / .42 * vec3(.50, .45, .36); diffuseColor.rgb = mix(diffuseColor.rgb, rk, stp * max(step(w.r + w.g + w.b, .5), smoothstep(.55, .38, n.y))); } }`);
     };
     return mat;

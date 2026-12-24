@@ -23,7 +23,13 @@ const LIGHTS = (() => { let s = THREE.ShaderChunk.lights_fragment_begin; const a
 const MAPS = swap(THREE.ShaderChunk.lights_fragment_maps, 'radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );', 'if (material.roughness > .86) radiance += iblIrradiance * RECIPROCAL_PI; else radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );');
 const SHADE = (() => { const s = THREE.ShaderChunk.shadowmap_pars_fragment, a = s.indexOf('shadow = (', s.indexOf('defined( SHADOWMAP_TYPE_PCF_SOFT )')), e = '* ( 1.0 / 9.0 );', b = s.indexOf(e, a) + e.length, tap = (x, y) => `texture2DCompare( shadowMap, uv + texelSize * vec2( ${x}, ${y} ), shadowCoord.z )`;
   return s.slice(0, a) + `float k5 = ${[['-1.', '-1.'], ['2.', '-1.'], ['-1.', '2.'], ['2.', '2.'], ['.5', '.5']].map(q => tap(...q)).join(' + ')};
-  if (k5 < .5) shadow = 0.; else if (k5 > 4.5) shadow = 1.; else ` + s.slice(a, b) + s.slice(b); })();
+  if (k5 < .5) shadow = 0.; else if (k5 > 4.5) shadow = 1.;
+  #ifdef LEAF
+  else shadow = k5 * .2;
+  #else
+  else if (dot(vViewPosition, vViewPosition) > 48400.) shadow = k5 * .2; else ` + s.slice(a, b) + '\n#endif\n' + s.slice(b); })();
+// foliage and bare ground have no gloss worth computing: plain diffuse light with the average of what the gloss added
+const FOLIAGE = `#undef RE_Direct\n#undef RE_IndirectSpecular\n#define RE_Direct(l, p, n, v, c, m, r) { vec3 q = saturate(dot(n, l.direction)) * l.color; r.directDiffuse += q * BRDF_Lambert(m.diffuseColor); r.directSpecular += q * .0045; }\n#define RE_IndirectSpecular(a, i, c, p, n, v, d, m, r) { r.indirectDiffuse += i * RECIPROCAL_PI * m.diffuseColor * .98; r.indirectSpecular += i * RECIPROCAL_PI * .018; }\n`;
 const BOX = [-222, -262, 464, 524]; // x0, z0, width, depth covered by the height map
 const POOLS = [[165, -95], [172, 40], [118, 150], [60, 225], [-70, 228], [0, -205], [118, -200], [-135, -150], [-150, -70]];
 const VERT = `
@@ -55,13 +61,14 @@ export function patch(m) {
   m.onBeforeCompile = (s, r) => {
     prev.call(m, s, r); Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAO, vOb;').replace('#include <project_vertex>', VERT + '\n#include <project_vertex>');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vAO; varying vec3 vOb; uniform sampler2D hTex, dirt; uniform float hm, aoK, pool, head, cave;' + (s.fragmentShader.includes('uniform float eve') ? '' : '\nuniform float eve;'))
-      .replace('#include <lights_fragment_begin>', LIGHTS).replace('#include <lights_fragment_maps>', MAPS).replace('#include <shadowmap_pars_fragment>', SHADE)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vAO; varying vec3 vOb;' + (m.userData.leaf ? '\n#define LEAF\n' : '\n') + 'uniform sampler2D hTex, dirt; uniform float hm, aoK, pool, head, cave;' + (s.fragmentShader.includes('uniform float eve') ? '' : '\nuniform float eve;'))
+      .replace('#include <lights_fragment_begin>', (m.userData.leaf || m.userData.matt ? FOLIAGE : '') + LIGHTS).replace('#include <lights_fragment_maps>', MAPS).replace('#include <shadowmap_pars_fragment>', SHADE)
       .replace('#include <aomap_fragment>', FRAG).replace('#include <color_fragment>', `#include <color_fragment>
-${m.userData.clean ? '' : `{ float s1 = texture2D(dirt, vOb.xy * .037 + vOb.z * .023).r, s2 = texture2D(dirt, vOb.zy * .19 + vOb.x * .11).r; diffuseColor.rgb *= .74 + .3 * s1 + .22 * s2; diffuseColor.rgb = mix(diffuseColor.rgb, min(vec3(.34, .29, .23), diffuseColor.rgb * 1.7 + .012), .3 * smoothstep(.45, .75, s2)); }`}`).replace('#include <lights_physical_fragment>', `${m.userData.clean ? '' : `{ float up = smoothstep(.45, .95, (vec4(normal, 0.) * viewMatrix).y), g1 = texture2D(dirt, vOb.xz * .31).r, g2 = texture2D(dirt, vOb.xz * .06 + .4).r, du = up * (.03 + .24 * g1 * g2) * smoothstep(0., .03, dot(diffuseColor.rgb, vec3(.33))); diffuseColor.rgb = mix(diffuseColor.rgb, min(vec3(.36, .32, .26), diffuseColor.rgb * 2.6 + .006), du); roughnessFactor = mix(roughnessFactor, .95, min(1., du * 2.2)); } // dust settles on whatever faces up
+${m.userData.clean ? '' : `vec3 oX = dFdx(vOb), oY = dFdy(vOb); bool nigh = dot(vViewPosition, vViewPosition) < 160000.; // grain finer than a pixel is left out
+{ float s1 = .5, s2 = .47; if (nigh) { s1 = textureGrad(dirt, vOb.xy * .037 + vOb.z * .023, oX.xy * .037 + oX.z * .023, oY.xy * .037 + oY.z * .023).r; s2 = textureGrad(dirt, vOb.zy * .19 + vOb.x * .11, oX.zy * .19 + oX.x * .11, oY.zy * .19 + oY.x * .11).r; } diffuseColor.rgb *= .74 + .3 * s1 + .22 * s2; diffuseColor.rgb = mix(diffuseColor.rgb, min(vec3(.34, .29, .23), diffuseColor.rgb * 1.7 + .012), .3 * smoothstep(.45, .75, s2)); }`}`).replace('#include <lights_physical_fragment>', `${m.userData.clean ? '' : `{ float up = smoothstep(.45, .95, (vec4(normal, 0.) * viewMatrix).y), g1 = .5, g2 = .5; if (nigh && up > 0.) { g1 = textureGrad(dirt, vOb.xz * .31, oX.xz * .31, oY.xz * .31).r; g2 = textureGrad(dirt, vOb.xz * .06 + .4, oX.xz * .06, oY.xz * .06).r; } float du = up * (.03 + .24 * g1 * g2) * smoothstep(0., .03, dot(diffuseColor.rgb, vec3(.33))); diffuseColor.rgb = mix(diffuseColor.rgb, min(vec3(.36, .32, .26), diffuseColor.rgb * 2.6 + .006), du); roughnessFactor = mix(roughnessFactor, .95, min(1., du * 2.2)); } // dust settles on whatever faces up
 `}#include <lights_physical_fragment>`).replace('#include <dithering_fragment>', '#include <dithering_fragment>\nif (hm > .5) gl_FragColor = vec4(vAO.y, vAO.y, vAO.y, 1.);');
   };
-  m.customProgramCacheKey = () => key + '|look' + (m.userData.clean ? 'c' : ''); m.needsUpdate = true; return m;
+  m.customProgramCacheKey = () => key + '|look' + (m.userData.clean ? 'c' : '') + (m.userData.leaf ? 'l' : '') + (m.userData.matt ? 'm' : ''); m.needsUpdate = true; return m;
 }
 
 // Render world height from above, then blur it at three radii into r, g, b.
